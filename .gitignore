@@ -1,0 +1,5 @@
+# Keep client data and generated reports out of the repo
+*.json
+output*.docx
+reports/
+__pycache__/

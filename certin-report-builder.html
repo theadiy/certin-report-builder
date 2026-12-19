@@ -1,0 +1,1819 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CERT-In Report Builder</title>
+<style>
+  :root{
+    --bg:#f5f6f8;
+    --surface:#ffffff;
+    --surface-2:#fafbfc;
+    --border:#dfe3e8;
+    --border-strong:#c4cad3;
+    --text:#1a2233;
+    --text-muted:#5c6779;
+    --text-faint:#8993a3;
+    --navy:#153050;
+    --navy-dark:#0e2138;
+    --teal:#0d8a80;
+    --teal-dark:#0a6b63;
+    --danger:#c0362c;
+    --crit-bg:#ffe0e0; --crit-fg:#c00000; --crit-bd:#f0a8a8;
+    --high-bg:#ffe0e0; --high-fg:#ee0000; --high-bd:#f0a8a8;
+    --med-bg:#fff2cc;  --med-fg:#996800;  --med-bd:#f0d98f;
+    --low-bg:#dcf3e3;  --low-fg:#00803a;  --low-bd:#a8ddbc;
+    --info-bg:#dbeaf7; --info-fg:#0058a0; --info-bd:#a8cbe8;
+    --radius:8px;
+    --shadow:0 1px 2px rgba(20,30,48,.06), 0 1px 1px rgba(20,30,48,.04);
+  }
+  *{box-sizing:border-box;}
+  html,body{height:100%;}
+  body{
+    margin:0; background:var(--bg); color:var(--text);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Inter,Roboto,Helvetica,Arial,sans-serif;
+    font-size:14px; line-height:1.5;
+  }
+  ::selection{background:#cfe0f5;}
+  button{font-family:inherit; cursor:pointer;}
+  input,textarea,select{font-family:inherit; font-size:13.5px; color:var(--text);}
+  input,textarea,select{
+    width:100%; padding:8px 10px; border:1px solid var(--border-strong); border-radius:6px;
+    background:var(--surface); outline:none; transition:border-color .12s, box-shadow .12s;
+  }
+  input:focus,textarea:focus,select:focus{border-color:var(--navy); box-shadow:0 0 0 3px rgba(21,48,80,.10);}
+  textarea{resize:vertical; min-height:64px; line-height:1.5;}
+  label{display:block; font-size:12px; font-weight:600; color:var(--text-muted); margin:0 0 4px; letter-spacing:.01em;}
+  .field{margin-bottom:14px;}
+  .row{display:flex; gap:14px; flex-wrap:wrap;}
+  .row > .field{flex:1 1 200px;}
+
+  /* ---- App shell ---- */
+  #app{display:flex; height:100vh; min-height:560px;}
+  #sidebar{
+    width:220px; flex:0 0 220px; background:var(--navy); color:#dbe4ee;
+    display:flex; flex-direction:column; padding:16px 0;
+  }
+  .brand{padding:0 18px 16px; border-bottom:1px solid rgba(255,255,255,.12); margin-bottom:10px;}
+  .brand-title{font-size:14.5px; font-weight:700; color:#fff; letter-spacing:.01em;}
+  .brand-sub{font-size:11px; color:#93a6bd; margin-top:2px;}
+  .navlist{list-style:none; margin:0; padding:0; flex:1;}
+  .navitem{
+    display:flex; align-items:center; gap:10px; padding:10px 18px; cursor:pointer;
+    font-size:13.5px; color:#c3d0e0; border-left:3px solid transparent; transition:background .1s;
+  }
+  .navitem:hover{background:rgba(255,255,255,.06);}
+  .navitem.active{background:rgba(255,255,255,.09); border-left-color:var(--teal); color:#fff; font-weight:600;}
+  .navitem .count{
+    margin-left:auto; background:rgba(255,255,255,.14); color:#fff; font-size:11px;
+    padding:1px 7px; border-radius:10px; font-weight:600;
+  }
+  .sidebar-foot{padding:12px 18px 4px; border-top:1px solid rgba(255,255,255,.12); margin-top:8px;}
+  .save-indicator{font-size:11px; color:#8fa6c2; display:flex; align-items:center; gap:6px;}
+  .save-dot{width:6px; height:6px; border-radius:50%; background:#4fae9d; flex:0 0 auto;}
+
+  #main{flex:1; display:flex; flex-direction:column; min-width:0;}
+  #topbar{
+    background:var(--surface); border-bottom:1px solid var(--border); padding:10px 24px;
+    display:flex; align-items:center; gap:12px; flex-wrap:wrap;
+  }
+  #reportTitleInput{
+    font-size:15px; font-weight:700; border:1px solid transparent; background:transparent;
+    padding:6px 8px; max-width:340px; border-radius:6px;
+  }
+  #reportTitleInput:hover{border-color:var(--border);}
+  #reportTitleInput:focus{border-color:var(--navy); background:var(--surface-2);}
+  .spacer{flex:1;}
+  .btn{
+    display:inline-flex; align-items:center; gap:6px; padding:8px 14px; border-radius:6px;
+    border:1px solid var(--border-strong); background:var(--surface); color:var(--text);
+    font-size:13px; font-weight:600; white-space:nowrap;
+  }
+  .btn:hover{background:var(--surface-2); border-color:var(--text-faint);}
+  .btn-primary{background:var(--navy); border-color:var(--navy); color:#fff;}
+  .btn-primary:hover{background:var(--navy-dark); border-color:var(--navy-dark);}
+  .btn-teal{background:var(--teal); border-color:var(--teal); color:#fff;}
+  .btn-teal:hover{background:var(--teal-dark); border-color:var(--teal-dark);}
+  .btn-danger{color:var(--danger); border-color:var(--crit-bd); background:var(--crit-bg);}
+  .btn-danger:hover{background:#f6cfc9;}
+  .btn-sm{padding:5px 10px; font-size:12px;}
+  .btn-icon{padding:6px 9px;}
+  select#reportSwitcher{width:auto; max-width:220px; padding:7px 8px; font-size:12.5px;}
+
+  #content{flex:1; overflow-y:auto; padding:28px 32px 80px;}
+  .panel{display:none; max-width:980px; margin:0 auto;}
+  .panel.active{display:block;}
+  .panel-head{margin-bottom:20px;}
+  .panel-head h1{font-size:19px; margin:0 0 4px; color:var(--navy-dark);}
+  .panel-head p{margin:0; color:var(--text-muted); font-size:13px;}
+
+  .card{
+    background:var(--surface); border:1px solid var(--border); border-radius:var(--radius);
+    padding:18px 20px; margin-bottom:16px; box-shadow:var(--shadow);
+  }
+  .card h2{font-size:13.5px; margin:0 0 14px; color:var(--navy-dark); text-transform:uppercase; letter-spacing:.04em;}
+  .card h2 .hint{text-transform:none; letter-spacing:0; font-weight:400; color:var(--text-faint); font-size:11.5px; margin-left:8px;}
+
+  table.tblock{width:100%; border-collapse:collapse; margin-top:6px;}
+  table.tblock th{
+    text-align:left; font-size:11px; color:var(--text-muted); font-weight:700; text-transform:uppercase;
+    letter-spacing:.03em; padding:6px 8px; border-bottom:1px solid var(--border-strong);
+  }
+  table.tblock td{padding:6px 8px; border-bottom:1px solid var(--border); vertical-align:top;}
+  table.tblock td input, table.tblock td select{padding:6px 8px; font-size:12.5px;}
+  table.tblock tr:last-child td{border-bottom:none;}
+  .col-del{width:34px; text-align:center;}
+
+  .icon-btn{
+    border:1px solid var(--border-strong); background:var(--surface); border-radius:5px; width:26px; height:26px;
+    display:inline-flex; align-items:center; justify-content:center; color:var(--text-muted); font-size:14px;
+  }
+  .icon-btn:hover{background:var(--crit-bg); color:var(--danger); border-color:var(--crit-bd);}
+
+  .add-row-btn{margin-top:10px;}
+
+  /* Findings list + editor */
+  #findingsLayout{display:flex; gap:18px; align-items:flex-start;}
+  #findingsList{width:270px; flex:0 0 270px; background:var(--surface); border:1px solid var(--border); border-radius:var(--radius); box-shadow:var(--shadow); overflow:hidden;}
+  .finding-item{
+    padding:11px 14px; border-bottom:1px solid var(--border); cursor:pointer; display:flex; flex-direction:column; gap:4px;
+  }
+  .finding-item:hover{background:var(--surface-2);}
+  .finding-item.active{background:#eef3fa; border-left:3px solid var(--navy); padding-left:11px;}
+  .finding-item .fi-top{display:flex; justify-content:space-between; align-items:center; gap:6px;}
+  .finding-item .fi-title{font-size:12.5px; font-weight:600; color:var(--text); overflow:hidden; text-overflow:ellipsis; white-space:nowrap;}
+  .sev-badge{font-size:10px; font-weight:700; padding:2px 7px; border-radius:10px; text-transform:uppercase; letter-spacing:.02em; white-space:nowrap; border:1px solid transparent;}
+  .sev-critical{background:var(--crit-bg); color:var(--crit-fg); border-color:var(--crit-bd);}
+  .sev-high{background:var(--high-bg); color:var(--high-fg); border-color:var(--high-bd);}
+  .sev-medium{background:var(--med-bg); color:var(--med-fg); border-color:var(--med-bd);}
+  .sev-low{background:var(--low-bg); color:var(--low-fg); border-color:var(--low-bd);}
+  .sev-info{background:var(--info-bg); color:var(--info-fg); border-color:var(--info-bd);}
+  .findings-list-foot{padding:10px 14px;}
+  #findingEditor{flex:1; min-width:0;}
+  .empty-state{padding:40px 20px; text-align:center; color:var(--text-faint); font-size:13px;}
+
+  .cvss-grid{display:grid; grid-template-columns:repeat(4,1fr); gap:10px 14px; margin-top:4px;}
+  .cvss-score-box{
+    display:flex; align-items:center; gap:14px; padding:12px 16px; border-radius:6px; margin-top:14px;
+    background:var(--surface-2); border:1px solid var(--border);
+  }
+  .cvss-score-num{font-size:26px; font-weight:800; color:var(--navy-dark); min-width:56px;}
+  .cvss-vector-text{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; font-size:12px; color:var(--text-muted); word-break:break-all;}
+
+  .evidence-drop{
+    border:1.5px dashed var(--border-strong); border-radius:6px; padding:16px; text-align:center;
+    color:var(--text-faint); font-size:12.5px; background:var(--surface-2); cursor:text; margin-top:6px;
+  }
+  .evidence-drop.drag{border-color:var(--teal); background:#eafaf7; color:var(--teal-dark);}
+  .evidence-thumbs{display:flex; flex-wrap:wrap; gap:10px; margin-top:12px;}
+  .thumb{position:relative; width:150px; border:1px solid var(--border); border-radius:6px; overflow:hidden; background:#fff;}
+  .thumb img{width:100%; display:block;}
+  .thumb .rm{
+    position:absolute; top:4px; right:4px; background:rgba(20,30,48,.72); color:#fff; border:none;
+    width:20px; height:20px; border-radius:50%; font-size:12px; line-height:1; display:flex; align-items:center; justify-content:center;
+  }
+
+  .finding-toolbar{display:flex; align-items:center; gap:8px; margin-bottom:14px;}
+  .finding-toolbar .spacer{flex:1;}
+
+  .exec-preview{border:1px solid var(--border); border-radius:6px; overflow:hidden; margin-top:6px;}
+  .exec-preview table{width:100%; border-collapse:collapse; font-size:12px;}
+  .exec-preview th{background:var(--navy); color:#fff; padding:8px; text-align:left; font-size:11px; text-transform:uppercase; letter-spacing:.02em;}
+  .exec-preview td{padding:8px; border-top:1px solid var(--border); vertical-align:top;}
+  .exec-preview tr:hover td{background:var(--surface-2);}
+
+  .banner{
+    display:flex; gap:10px; align-items:flex-start; background:#eef3fa; border:1px solid #c9d9ee; color:#1c4166;
+    padding:12px 14px; border-radius:6px; font-size:12.5px; margin-bottom:16px;
+  }
+  .banner b{color:var(--navy-dark);}
+
+  .export-grid{display:grid; grid-template-columns:1fr 1fr; gap:16px;}
+  @media (max-width:860px){
+    .export-grid{grid-template-columns:1fr;}
+    #findingsLayout{flex-direction:column;}
+    #findingsList{width:100%; flex:none;}
+  }
+
+  .toast{
+    position:fixed; bottom:22px; left:50%; transform:translateX(-50%) translateY(10px);
+    background:var(--navy-dark); color:#fff; padding:10px 18px; border-radius:8px; font-size:13px;
+    box-shadow:0 6px 18px rgba(0,0,0,.2); opacity:0; pointer-events:none; transition:opacity .18s, transform .18s; z-index:50;
+  }
+  .toast.show{opacity:1; transform:translateX(-50%) translateY(0);}
+
+  .stat-row{display:flex; gap:10px; flex-wrap:wrap; margin-top:10px;}
+  .stat-chip{border-radius:6px; padding:8px 14px; font-size:12px; font-weight:700; border:1px solid;}
+
+  small.field-note{display:block; color:var(--text-faint); font-size:11px; margin-top:3px;}
+
+  /* AI assist */
+  .ai-card{border-color:#c9d9ee; background:linear-gradient(180deg,#f3f7fc,#fff);}
+  .ai-card h2{display:flex; align-items:center; gap:8px;}
+  .ai-row{display:flex; gap:8px; align-items:flex-start;}
+  .ai-row textarea{flex:1; min-height:54px;}
+  .ai-actions{display:flex; flex-direction:column; gap:6px;}
+  .ai-status{font-size:12px; color:var(--text-muted); margin-top:8px; min-height:16px;}
+  .ai-status.err{color:var(--danger);}
+  .modal-back{position:fixed; inset:0; background:rgba(14,33,56,.45); display:none; align-items:center; justify-content:center; z-index:60;}
+  .modal-back.show{display:flex;}
+  .modal{background:var(--surface); border-radius:10px; width:min(560px,92vw); padding:20px 22px; box-shadow:0 12px 40px rgba(0,0,0,.25);}
+  .modal h1{font-size:17px; margin:0 0 4px; color:var(--navy-dark);}
+  .modal p.sub{margin:0 0 14px; color:var(--text-muted); font-size:12.5px;}
+  .modal-foot{display:flex; gap:8px; justify-content:flex-end; margin-top:6px;}
+</style>
+</head>
+<body>
+
+<div id="app">
+  <div id="sidebar">
+    <div class="brand">
+      <div class="brand-title">CERT-In Report Builder</div>
+      <div class="brand-sub">VAPT reporting</div>
+    </div>
+    <ul class="navlist" id="navlist">
+      <li class="navitem active" data-tab="info">General &amp; Document Control</li>
+      <li class="navitem" data-tab="scope">Scope &amp; Team</li>
+      <li class="navitem" data-tab="methodology">Methodology &amp; Tools</li>
+      <li class="navitem" data-tab="findings">Findings <span class="count" id="findingCount">0</span></li>
+      <li class="navitem" data-tab="export">Preview &amp; Export</li>
+    </ul>
+    <div class="sidebar-foot">
+      <div class="save-indicator"><span class="save-dot" id="saveDot"></span><span id="saveText">All changes saved</span></div>
+    </div>
+  </div>
+
+  <div id="main">
+    <div id="topbar">
+      <input id="reportTitleInput" value="Untitled Report" spellcheck="false">
+      <select id="reportSwitcher"></select>
+      <button class="btn btn-sm" id="btnNewReport">+ New</button>
+      <button class="btn btn-sm" id="btnDuplicateReport">Duplicate</button>
+      <button class="btn btn-sm btn-danger" id="btnDeleteReport">Delete</button>
+      <div class="spacer"></div>
+      <button class="btn btn-sm" id="btnAiSettings">⚙ AI Settings</button>
+      <button class="btn btn-sm" id="btnImportJson">Import JSON</button>
+      <input type="file" id="importFile" accept="application/json" style="display:none;">
+      <button class="btn btn-sm" id="btnExportJson">Export JSON</button>
+      <button class="btn btn-primary" id="btnExportDoc">⬇ Generate Word Report</button>
+    </div>
+
+    <div id="content">
+
+      <!-- ===== INFO TAB ===== -->
+      <div class="panel active" data-panel="info">
+        <div class="panel-head">
+          <h1>General &amp; Document Control</h1>
+          <p>Cover page and document-control fields. These map directly onto the CERT-In cover page and document control tables.</p>
+        </div>
+
+        <div class="card">
+          <h2>Engagement</h2>
+          <div class="row">
+            <div class="field"><label>Client company (full legal name)</label><input id="m_clientCompanyName" placeholder="Dummy Network Pvt. Ltd."></div>
+            <div class="field"><label>Type of Audit</label><input id="m_typeOfAudit" placeholder="Web Application Security"></div>
+          </div>
+          <div class="row">
+            <div class="field"><label>Type of Audit Report</label>
+              <select id="m_typeOfAuditReport">
+                <option>First Audit Report</option>
+                <option>Re-Assessment Report</option>
+                <option>Final Audit Report</option>
+              </select>
+            </div>
+            <div class="field"><label>Report Release Date</label><input id="m_reportReleaseDate" placeholder="DD.MM.YYYY"></div>
+          </div>
+          <div class="row">
+            <div class="field"><label>Testing Period — From</label><input id="m_periodFrom" placeholder="DD.MM.YYYY"></div>
+            <div class="field"><label>Testing Period — To</label><input id="m_periodTo" placeholder="DD.MM.YYYY"></div>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2>Document Preparation</h2>
+          <div class="row">
+            <div class="field"><label>Document Title</label><input id="m_documentTitle" placeholder="Web Application Testing"></div>
+            <div class="field"><label>Document ID</label><input id="m_documentId" placeholder="SOPC/20263107/WPT/v1.0"></div>
+            <div class="field"><label>Document Version</label><input id="m_documentVersion" placeholder="1.0"></div>
+          </div>
+          <div class="row">
+            <div class="field"><label>Prepared by</label><input id="m_preparedBy"></div>
+            <div class="field"><label>Reviewed by</label><input id="m_reviewedBy"></div>
+          </div>
+          <div class="row">
+            <div class="field"><label>Approved by</label><input id="m_approvedBy"></div>
+            <div class="field"><label>Released by</label><input id="m_releasedBy"></div>
+            <div class="field"><label>Release date</label><input id="m_releaseDate" placeholder="DD.MM.YYYY"></div>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2>Document Change History <span class="hint">shown as NA if left empty</span></h2>
+          <table class="tblock" id="changeHistoryTable">
+            <thead><tr><th style="width:20%">Version</th><th style="width:25%">Date</th><th>Remarks / Reason of change</th><th class="col-del"></th></tr></thead>
+            <tbody></tbody>
+          </table>
+          <button class="btn btn-sm add-row-btn" id="addChangeRow">+ Add row</button>
+        </div>
+
+        <div class="card">
+          <h2>Document Distribution List</h2>
+          <table class="tblock" id="distributionTable">
+            <thead><tr><th>Name</th><th>Organization</th><th>Designation</th><th>Email Id</th><th class="col-del"></th></tr></thead>
+            <tbody></tbody>
+          </table>
+          <button class="btn btn-sm add-row-btn" id="addDistRow">+ Add recipient</button>
+        </div>
+
+        <div class="card">
+          <h2>Business Risk Summary</h2>
+          <div class="field"><label>Overall business risk paragraph (appears before Detailed Observations)</label>
+            <textarea id="m_businessRisk" style="min-height:100px" placeholder="Summarize the overall business risk posed by the findings in this engagement..."></textarea>
+          </div>
+        </div>
+      </div>
+
+      <!-- ===== SCOPE TAB ===== -->
+      <div class="panel" data-panel="scope">
+        <div class="panel-head">
+          <h1>Scope &amp; Team</h1>
+          <p>Assets in scope and the auditing team, exactly as they appear in the "Engagement Scope" and "Details of the Auditing Team" sections.</p>
+        </div>
+
+        <div class="card">
+          <h2>Assets In Scope</h2>
+          <table class="tblock" id="scopeTable">
+            <thead><tr>
+              <th style="width:6%">Sr.</th><th>Asset Description</th><th>Criticality</th><th>Internal IP</th>
+              <th>URL</th><th>Public IP</th><th>Location</th><th>Hash</th><th>Version</th><th>Other details</th><th class="col-del"></th>
+            </tr></thead>
+            <tbody></tbody>
+          </table>
+          <button class="btn btn-sm add-row-btn" id="addScopeRow">+ Add asset</button>
+        </div>
+
+        <div class="card">
+          <h2>Auditing Team</h2>
+          <table class="tblock" id="teamTable">
+            <thead><tr>
+              <th style="width:6%">Sr.</th><th>Name</th><th>Designation</th><th>Email</th>
+              <th>Professional Qualifications / Certifications</th><th style="width:14%">Listed on CERT-In site</th><th class="col-del"></th>
+            </tr></thead>
+            <tbody></tbody>
+          </table>
+          <button class="btn btn-sm add-row-btn" id="addTeamRow">+ Add member</button>
+        </div>
+
+        <div class="card">
+          <h2>Audit Timelines</h2>
+          <div class="row">
+            <div class="field"><label>Initial Assessment Started on</label><input id="m_assessStart" placeholder="DD.MM.YYYY"></div>
+            <div class="field"><label>Initial Assessment Completed on</label><input id="m_assessEnd" placeholder="DD.MM.YYYY"></div>
+            <div class="field"><label>First Audit Report Release Date</label><input id="m_firstReportDate" placeholder="DD.MM.YYYY"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ===== METHODOLOGY TAB ===== -->
+      <div class="panel" data-panel="methodology">
+        <div class="panel-head">
+          <h1>Methodology &amp; Tools</h1>
+          <p>Frameworks, guidelines and tools used. The standard methodology narrative (pre-engagement, information gathering, exploitation, reporting, re-assessment, best-scanning-practices) is included automatically in the export — no need to retype it.</p>
+        </div>
+
+        <div class="card">
+          <h2>Testing Frameworks</h2>
+          <table class="tblock" id="frameworksTable">
+            <thead><tr><th style="width:8%">Sr.</th><th>Contents</th><th class="col-del"></th></tr></thead>
+            <tbody></tbody>
+          </table>
+          <button class="btn btn-sm add-row-btn" id="addFrameworkRow">+ Add framework</button>
+        </div>
+
+        <div class="card">
+          <h2>Guidelines &amp; Standards</h2>
+          <table class="tblock" id="guidelinesTable">
+            <thead><tr><th style="width:8%">Sr.</th><th>Contents</th><th class="col-del"></th></tr></thead>
+            <tbody></tbody>
+          </table>
+          <button class="btn btn-sm add-row-btn" id="addGuidelineRow">+ Add guideline</button>
+        </div>
+
+        <div class="card">
+          <h2>Tools / Software Used <span class="hint">known tools auto-fill an Appendix description</span></h2>
+          <table class="tblock" id="toolsTable">
+            <thead><tr><th style="width:8%">Sr.</th><th>Name of Tool / Software</th><th>Version</th><th>Open Source / Licensed</th><th class="col-del"></th></tr></thead>
+            <tbody></tbody>
+          </table>
+          <button class="btn btn-sm add-row-btn" id="addToolRow">+ Add tool</button>
+        </div>
+      </div>
+
+      <!-- ===== FINDINGS TAB ===== -->
+      <div class="panel" data-panel="findings">
+        <div class="panel-head">
+          <h1>Findings</h1>
+          <p>Each finding maps to one Detailed Observation block and one row in the Executive Summary — you write it once.</p>
+        </div>
+
+        <div id="findingsLayout">
+          <div id="findingsList">
+            <div id="findingItems"></div>
+            <div class="findings-list-foot">
+              <button class="btn btn-sm" style="width:100%;justify-content:center" id="btnAddFinding">+ Add finding</button>
+            </div>
+          </div>
+          <div id="findingEditor"></div>
+        </div>
+      </div>
+
+      <!-- ===== EXPORT TAB ===== -->
+      <div class="panel" data-panel="export">
+        <div class="panel-head">
+          <h1>Preview &amp; Export</h1>
+          <p>Executive summary auto-built from your findings, then a one-click Word export.</p>
+        </div>
+
+        <div class="banner">
+          <span>ℹ️</span>
+          <span><b>How the export works:</b> "Generate Word Report" downloads a .doc file formatted with the CERT-In headings, tables and finding layout. Word opens it directly — no re-formatting. Section headings use Word's built-in Heading styles, so once it's open you can add a Table of Contents in one click via <b>References → Table of Contents</b>.</span>
+        </div>
+
+        <div class="card">
+          <h2>Severity Distribution</h2>
+          <div class="stat-row" id="severityStats"></div>
+        </div>
+
+        <div class="card">
+          <h2>Executive Summary Preview</h2>
+          <div class="exec-preview"><table id="execPreviewTable"></table></div>
+        </div>
+
+        <div class="card export-grid">
+          <div>
+            <h2 style="margin-bottom:8px">Export as Word document</h2>
+            <p style="color:var(--text-muted); font-size:12.5px; margin:0 0 12px;">Full report — cover page, document control, scope, team, methodology, tools, executive summary, detailed observations with evidence images, and appendices.</p>
+            <button class="btn btn-primary" id="btnExportDoc2">⬇ Generate Word Report</button>
+          </div>
+          <div>
+            <h2 style="margin-bottom:8px">Backup / reuse</h2>
+            <p style="color:var(--text-muted); font-size:12.5px; margin:0 0 12px;">Export this report's data as JSON to back it up, or import a previous report's JSON as a starting point for a new engagement.</p>
+            <div style="display:flex; gap:8px;">
+              <button class="btn" id="btnExportJson2">Export JSON</button>
+              <button class="btn" id="btnImportJson2">Import JSON</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+<div class="modal-back" id="aiModal">
+  <div class="modal">
+    <h1>AI settings</h1>
+    <p class="sub">Used by "Generate with AI" on each finding. Your key is stored only in this browser, is sent only to the provider below, and is never included in exported JSON or reports.</p>
+    <div class="field"><label>Provider</label><select id="ai_provider"></select></div>
+    <div class="field"><label>API base URL</label><input id="ai_baseUrl" spellcheck="false"><small class="field-note" id="ai_note"></small></div>
+    <div class="row">
+      <div class="field"><label>Model</label><input id="ai_model" spellcheck="false" placeholder="model id"></div>
+      <div class="field"><label>Temperature</label><input id="ai_temp" type="number" min="0" max="2" step="0.1"></div>
+    </div>
+    <div class="field"><label>API key</label><input id="ai_key" type="password" spellcheck="false" autocomplete="off" placeholder="sk-..."></div>
+    <div class="field"><label>Extra writing instructions (optional)</label><textarea id="ai_extra" style="min-height:54px" placeholder="e.g. Always mention the client's industry. Keep recommendations under 60 words."></textarea></div>
+    <div class="modal-foot">
+      <button class="btn btn-sm" id="ai_test">Test connection</button>
+      <div class="spacer"></div>
+      <button class="btn btn-sm" id="ai_cancel">Cancel</button>
+      <button class="btn btn-sm btn-primary" id="ai_save">Save</button>
+    </div>
+    <div class="ai-status" id="ai_testStatus"></div>
+  </div>
+</div>
+
+<script>
+(function(){
+"use strict";
+
+/* ============================= constants ============================= */
+
+/* ============================= storage fallback =============================
+   Inside a Claude artifact, window.storage is provided. When this file is opened
+   directly in a browser (needed for the AI feature, since artifacts block calls
+   to outside APIs), fall back to IndexedDB with the same promise API. */
+if(!window.storage){
+  window.storage = (function(){
+    var dbp = null;
+    function db(){
+      if(!dbp) dbp = new Promise(function(res, rej){
+        var r = indexedDB.open("certin-report-builder", 1);
+        r.onupgradeneeded = function(){ r.result.createObjectStore("kv"); };
+        r.onsuccess = function(){ res(r.result); };
+        r.onerror = function(){ rej(r.error); };
+      });
+      return dbp;
+    }
+    function tx(mode, fn){
+      return db().then(function(d){
+        return new Promise(function(res, rej){
+          var t = d.transaction("kv", mode); var s = t.objectStore("kv");
+          var req = fn(s);
+          t.oncomplete = function(){ res(req && req.result); };
+          t.onerror = function(){ rej(t.error); };
+        });
+      });
+    }
+    return {
+      get:function(k){ return tx("readonly", function(s){ return s.get(k); }).then(function(v){
+        if(v === undefined) throw new Error("not found: "+k); return {key:k, value:v}; }); },
+      set:function(k, v){ return tx("readwrite", function(s){ return s.put(v, k); }).then(function(){ return {key:k, value:v}; }); },
+      "delete":function(k){ return tx("readwrite", function(s){ return s["delete"](k); }); }
+    };
+  })();
+}
+
+var SEVERITIES = ["Critical","High","Medium","Low","Informational"];
+var SEV_CLASS = {Critical:"sev-critical",High:"sev-high",Medium:"sev-medium",Low:"sev-low",Informational:"sev-info"};
+var SEV_HEX = {
+  Critical:{bg:"FFE0E0", fg:"C00000"}, High:{bg:"FFE0E0", fg:"EE0000"},
+  Medium:{bg:"FFF2CC", fg:"996800"}, Low:{bg:"DCF3E3", fg:"00803A"}, Informational:{bg:"DBEAF7", fg:"0058A0"}
+};
+
+var TOOL_LIBRARY = {
+  "burp suite":"An integrated platform and graphical tool for performing security testing of web applications. It supports the entire testing process, from initial mapping and analysis of an application's attack surface through to finding and exploiting security vulnerabilities.",
+  "sqlmap":"An open-source penetration testing tool that automates the process of detecting and exploiting SQL injection flaws and taking control of database servers. It includes a detection engine with advanced features to support penetration testing.",
+  "nmap":"A free and open-source utility for network discovery and security auditing. It is used to discover hosts and services on a network by sending packets and analyzing the responses.",
+  "nuclei":"A fast, template-based vulnerability scanner that sends requests across targets based on a large library of community-contributed templates, used to identify known misconfigurations and vulnerabilities.",
+  "dirsearch":"A command-line tool designed to brute-force directories and files on web servers to discover hidden content and endpoints.",
+  "dirb":"A web content scanner that looks for existing (and hidden) web objects by launching a dictionary-based attack against a web server.",
+  "sslscan":"A tool that queries SSL/TLS services to determine supported cipher suites and protocol versions, helping identify weak or deprecated transport-layer configurations.",
+  "owasp zap":"An open-source web application security scanner used to find vulnerabilities in web applications during development and testing, offering both automated scanners and tools for manual testing.",
+  "postman":"An API platform used to send requests, inspect responses and script test cases, commonly used during manual API penetration testing.",
+  "nikto":"An open-source web server scanner that performs comprehensive tests against web servers for multiple items, including dangerous files, outdated server software and version-specific problems.",
+  "wpscan":"A black-box WordPress vulnerability scanner used to identify security issues in WordPress installations, plugins and themes.",
+  "metasploit":"A penetration testing framework that provides information about security vulnerabilities and aids in exploit development and validation.",
+  "hydra":"A parallelized login cracker that supports numerous protocols, used to test the strength of authentication mechanisms.",
+  "wireshark":"A network protocol analyzer used to capture and interactively inspect the traffic running on a network.",
+  "kali":"A Debian-based Linux distribution pre-loaded with numerous security testing and penetration testing tools.",
+  "amass":"An open-source reconnaissance tool used for in-depth attack-surface mapping and external asset discovery.",
+  "ffuf":"A fast web fuzzer written in Go, used for discovering hidden endpoints, parameters and virtual hosts through brute forcing.",
+  "cwe":"Common Weakness Enumeration is a community-developed list of common software and hardware weaknesses."
+};
+
+var CVSS_METRICS = {
+  AV:{label:"Attack Vector", options:[["N","Network"],["A","Adjacent"],["L","Local"],["P","Physical"]]},
+  AC:{label:"Attack Complexity", options:[["L","Low"],["H","High"]]},
+  PR:{label:"Privileges Required", options:[["N","None"],["L","Low"],["H","High"]]},
+  UI:{label:"User Interaction", options:[["N","None"],["R","Required"]]},
+  S:{label:"Scope", options:[["U","Unchanged"],["C","Changed"]]},
+  C:{label:"Confidentiality", options:[["N","None"],["L","Low"],["H","High"]]},
+  I:{label:"Integrity", options:[["N","None"],["L","Low"],["H","High"]]},
+  A:{label:"Availability", options:[["N","None"],["L","Low"],["H","High"]]}
+};
+
+var METHODOLOGY_HTML =
+'<p>Following approach is followed while performing {{AUDIT_TYPE}} assessments:</p>' +
+'<p><b>a. Pre-engagement phase:</b> In the pre-engagement phase, below are the ground rules established before initiating the assessment:</p>' +
+'<p style="margin-left:24px"><b>i. Scope:</b> Scoping will be decided before the assessment and in coordination with the client.</p>' +
+'<p style="margin-left:24px"><b>ii. Test schedule:</b> The auditing team conducts the {{AUDIT_TYPE}} assessment as per the timelines provided by the organization. During the assessment, some amount of traffic may be generated while testing, and it is advised to provide a test window of non-peak business hours where traffic is low. The auditing team can also perform the assessment in a Test/UAT environment which must be an exact replica of the production environment for organizations that have high-availability demands and where system downtime is not permitted.</p>' +
+'<p style="margin-left:24px"><b>iii. Test Selection — Black-box / Grey-box Testing:</b> Selection of the type of testing is an important part of the pre-engagement phase as it gives direction to the security tester before the assessment. Below are the two types of testing followed:</p>' +
+'<p style="margin-left:48px"><b>1. Black-box Testing:</b> Conducting the security test without specific knowledge of the internal workings of the application, no access to source code, and no knowledge of architecture.</p>' +
+'<p style="margin-left:48px"><b>2. Grey-box Testing:</b> A technique to perform the security test with partial knowledge of the internal workings. Organizations provide the testing team privileges of an "administrator" and "normal" user role, and the goal is to simulate an attack by a malicious insider.</p>' +
+'<p><b>b. Information Gathering:</b> After the scope of the assessment is defined, the goal is to enumerate the target to gain information about potential vulnerabilities and applicable exploits.</p>' +
+'<p><b>c. Vulnerability Analysis and Exploitation:</b> The auditor identifies the entry points that could be vulnerable and display the weakness of the target. Below are the two types of testing in Vulnerability Analysis:</p>' +
+'<p style="margin-left:24px"><b>i. Static Analysis:</b> Conducted using automated or commercial vulnerability scanners to identify security issues due to vulnerable packages and misconfigured permissions.</p>' +
+'<p style="margin-left:24px"><b>ii. Dynamic Analysis:</b> Identifies potential vulnerabilities in functionality to exploit, and identifies vulnerabilities that Static Analysis may not surface since it works without execution of the application.</p>' +
+'<p>In the Exploitation phase, the goal is to exploit identified vulnerabilities to gain access to the system, and where applicable attempt privilege escalation to gain greater access to the system and additional assets.</p>' +
+'<p><b>d. Post-Exploitation:</b> The value of the compromised machine or entry point is assessed to determine further exploitation for later use.</p>' +
+'<p><b>e. Reporting:</b> In the reporting phase, the auditing team follows the below steps:</p>' +
+'<p style="margin-left:24px">i. The report defines a detailed risk description for every reported vulnerability.</p>' +
+'<p style="margin-left:24px">ii. The report demonstrates all identified vulnerabilities with Proof-of-Concept (POC) collected during the assessment.</p>' +
+'<p style="margin-left:24px">iii. The report categorizes all reported vulnerabilities into severity levels — Critical, High, Medium and Low — depending on risk and potential business impact.</p>' +
+'<p style="margin-left:24px">iv. Recommendations for effective mitigation and closure of identified vulnerabilities are assigned and mentioned in the report.</p>' +
+'<p style="margin-left:24px">v. The auditor reports only vulnerabilities identified on the date of the assessment; no vulnerabilities are reported that are present before or after the assessment period.</p>' +
+'<p><b>f. Re-assessment:</b> After reported vulnerabilities are remediated, the target is re-tested to validate the applied fix. If vulnerabilities do not reappear, a re-assessment report with "Pass" status is issued; otherwise a report with "Fail" status is issued.</p>' +
+'<p><b>g. Best scanning practices:</b> The auditor observes a best-scanning-practice period of 30 days and recommends organizations perform all scans and re-scans within 30 days. Vulnerability patches with Critical and High severity should be deployed within 15 days, subject to the contractual agreements prescribed in the engagement.</p>';
+
+/* ============================= state ============================= */
+
+function newFinding(){
+  return {
+    id:"f"+Date.now()+Math.random().toString(36).slice(2,7),
+    title:"", affectedAsset:"", observation:"", detailedObservation:"",
+    severity:"Medium", cwe:"", cvssScore:"", cvssVector:"",
+    cvssMetrics:{AV:"N",AC:"L",PR:"N",UI:"N",S:"U",C:"L",I:"L",A:"N"},
+    useCalculator:true,
+    recommendation:"", reference:"N/A", status:"New", pocText:"", images:[]
+  };
+}
+
+function defaultState(){
+  return {
+    title:"Untitled Report",
+    meta:{
+      clientCompanyName:"", typeOfAudit:"Web Application Security", typeOfAuditReport:"First Audit Report",
+      reportReleaseDate:"", periodFrom:"", periodTo:"",
+      documentTitle:"", documentId:"", documentVersion:"1.0",
+      preparedBy:"", reviewedBy:"", approvedBy:"", releasedBy:"", releaseDate:"",
+      assessStart:"", assessEnd:"", firstReportDate:"",
+      businessRisk:""
+    },
+    changeHistory:[{version:"NA",date:"NA",remarks:"NA"}],
+    distribution:[{name:"",org:"",designation:"",email:""}],
+    scope:[{sr:"1",asset:"",crit:"",internalIp:"NA",url:"",publicIp:"NA",location:"",hash:"NA",version:"NA",other:"NA"}],
+    team:[{sr:"1",name:"",designation:"",email:"",qual:"",listed:"Yes"}],
+    frameworks:[{sr:"1",content:"Open-Source Security Testing Methodology Manual (OSSTMM)"},{sr:"2",content:"Penetration Testing Execution Standard (PTES)"},{sr:"3",content:"National Institute of Standards and Technology (NIST)"}],
+    guidelines:[{sr:"1",content:"Common Vulnerabilities and Exposures (CVE)"},{sr:"2",content:"Common Weakness Enumeration (CWE)"},{sr:"3",content:"Common Vulnerability Scoring System (CVSS)"},{sr:"4",content:"OWASP Top 10"}],
+    tools:[
+      {name:"Burp Suite",version:"2026.7.1",license:"Licensed"},
+      {name:"Kali",version:"Wsl2 2026.2",license:"Open Source"},
+      {name:"dirsearch",version:"v0.4.3",license:"Open Source"},
+      {name:"dirb",version:"v2.22",license:"Open Source"},
+      {name:"sslscan",version:"2.2.2",license:"Open Source"},
+      {name:"nuclei",version:"v3.8.0",license:"Open Source"},
+      {name:"sqlmap",version:"1.10.7",license:"Open Source"},
+    ],
+    findings:[],
+    updatedAt:Date.now()
+  };
+}
+
+var state = null;
+var reportId = null;
+var activeFindingId = null;
+var activeTab = "info";
+var saveTimer = null;
+
+/* ============================= storage ============================= */
+
+function saving(){ setSaveIndicator(false); }
+function saved(){ setSaveIndicator(true); }
+function setSaveIndicator(ok){
+  var dot = document.getElementById("saveDot");
+  var txt = document.getElementById("saveText");
+  if(ok){ dot.style.background = "#4fae9d"; txt.textContent = "All changes saved"; }
+  else { dot.style.background = "#c9a227"; txt.textContent = "Saving…"; }
+}
+
+function scheduleSave(){
+  saving();
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(persist, 500);
+}
+
+function persist(){
+  state.updatedAt = Date.now();
+  state.title = document.getElementById("reportTitleInput").value || "Untitled Report";
+  var payload = JSON.stringify(state);
+  window.storage.set("report:"+reportId, payload).then(function(){
+    saved();
+    return updateIndex();
+  }).catch(function(err){
+    console.error("save failed", err);
+    document.getElementById("saveText").textContent = "Save failed — changes kept in this tab only";
+  });
+}
+
+function updateIndex(){
+  return window.storage.get("reports-index").catch(function(){return null;}).then(function(res){
+    var idx = [];
+    try{ idx = res ? JSON.parse(res.value) : []; }catch(e){ idx = []; }
+    var found = false;
+    for(var i=0;i<idx.length;i++){
+      if(idx[i].id === reportId){ idx[i].title = state.title; idx[i].updatedAt = state.updatedAt; found = true; break; }
+    }
+    if(!found) idx.push({id:reportId, title:state.title, updatedAt:state.updatedAt});
+    idx.sort(function(a,b){ return b.updatedAt - a.updatedAt; });
+    return window.storage.set("reports-index", JSON.stringify(idx)).then(function(){
+      return window.storage.set("active-report-id", reportId);
+    });
+  }).catch(function(err){ console.error("index update failed", err); });
+}
+
+function loadIndex(){
+  return window.storage.get("reports-index").then(function(res){
+    try{ return JSON.parse(res.value); }catch(e){ return []; }
+  }).catch(function(){ return []; });
+}
+
+function loadReport(id){
+  return window.storage.get("report:"+id).then(function(res){
+    return JSON.parse(res.value);
+  });
+}
+
+function deleteReportStorage(id){
+  return window.storage.delete("report:"+id).catch(function(){});
+}
+
+/* ============================= init ============================= */
+
+function init(){
+  document.getElementById("content").style.opacity = "0.5";
+  loadIndex().then(function(idx){
+    populateSwitcher(idx);
+    if(idx.length === 0){
+      return startNewReport(true);
+    }
+    return window.storage.get("active-report-id").then(function(r){
+      var id = r ? r.value : idx[0].id;
+      var exists = idx.some(function(e){return e.id===id;});
+      if(!exists) id = idx[0].id;
+      return openReport(id);
+    }).catch(function(){ return openReport(idx[0].id); });
+  }).catch(function(err){
+    console.error("init failed", err);
+    toast("Could not reach storage — working in this tab only.");
+    reportId = "local"+Date.now();
+    state = defaultState();
+    renderAll();
+  }).then(function(){
+    document.getElementById("content").style.opacity = "1";
+  });
+}
+
+function populateSwitcher(idx){
+  var sel = document.getElementById("reportSwitcher");
+  sel.innerHTML = "";
+  idx.forEach(function(e){
+    var opt = document.createElement("option");
+    opt.value = e.id; opt.textContent = e.title || "Untitled Report";
+    sel.appendChild(opt);
+  });
+}
+
+function openReport(id){
+  return loadReport(id).then(function(s){
+    reportId = id;
+    state = s;
+    activeFindingId = state.findings.length ? state.findings[0].id : null;
+    renderAll();
+    return loadIndex().then(populateSwitcher).then(function(){
+      document.getElementById("reportSwitcher").value = id;
+    });
+  });
+}
+
+function startNewReport(silent){
+  reportId = "r"+Date.now()+Math.random().toString(36).slice(2,6);
+  state = defaultState();
+  activeFindingId = null;
+  renderAll();
+  return persist2();
+  function persist2(){
+    var payload = JSON.stringify(state);
+    return window.storage.set("report:"+reportId, payload).then(updateIndex).then(function(){
+      return loadIndex();
+    }).then(function(idx){
+      populateSwitcher(idx);
+      document.getElementById("reportSwitcher").value = reportId;
+      if(!silent) toast("New report created");
+    }).catch(function(err){ console.error(err); });
+  }
+}
+
+/* ============================= render: bindings ============================= */
+
+function bindMeta(id, path){
+  var el = document.getElementById(id);
+  el.value = getPath(state, path) || "";
+  el.oninput = function(){ setPath(state, path, el.value); scheduleSave(); };
+}
+function getPath(obj, path){ return path.split(".").reduce(function(o,k){return o && o[k];}, obj); }
+function setPath(obj, path, val){
+  var parts = path.split(".");
+  var o = obj;
+  for(var i=0;i<parts.length-1;i++) o = o[parts[i]];
+  o[parts[parts.length-1]] = val;
+}
+
+function renderAll(){
+  document.getElementById("reportTitleInput").value = state.title || "Untitled Report";
+
+  bindMeta("m_clientCompanyName","meta.clientCompanyName");
+  bindMeta("m_typeOfAudit","meta.typeOfAudit");
+  bindSelect("m_typeOfAuditReport","meta.typeOfAuditReport");
+  bindMeta("m_reportReleaseDate","meta.reportReleaseDate");
+  bindMeta("m_periodFrom","meta.periodFrom");
+  bindMeta("m_periodTo","meta.periodTo");
+  bindMeta("m_documentTitle","meta.documentTitle");
+  bindMeta("m_documentId","meta.documentId");
+  bindMeta("m_documentVersion","meta.documentVersion");
+  bindMeta("m_preparedBy","meta.preparedBy");
+  bindMeta("m_reviewedBy","meta.reviewedBy");
+  bindMeta("m_approvedBy","meta.approvedBy");
+  bindMeta("m_releasedBy","meta.releasedBy");
+  bindMeta("m_releaseDate","meta.releaseDate");
+  bindMeta("m_assessStart","meta.assessStart");
+  bindMeta("m_assessEnd","meta.assessEnd");
+  bindMeta("m_firstReportDate","meta.firstReportDate");
+  bindMeta("m_businessRisk","meta.businessRisk");
+
+  renderChangeHistory();
+  renderDistribution();
+  renderScope();
+  renderTeam();
+  renderFrameworks();
+  renderGuidelines();
+  renderTools();
+  renderFindingsList();
+  renderFindingEditor();
+  renderExport();
+}
+
+function bindSelect(id, path){
+  var el = document.getElementById(id);
+  el.value = getPath(state, path) || "";
+  el.onchange = function(){ setPath(state, path, el.value); scheduleSave(); };
+}
+
+/* ---- generic table row renderers ---- */
+
+function renderSimpleList(tbodyId, arr, cols, addDefaultRow, onDeleteExtra){
+  var tbody = document.querySelector("#"+tbodyId+" tbody");
+  tbody.innerHTML = "";
+  arr.forEach(function(row, idx){
+    var tr = document.createElement("tr");
+    cols.forEach(function(c){
+      var td = document.createElement("td");
+      var input = document.createElement("input");
+      input.value = row[c] || "";
+      input.oninput = function(){ row[c] = input.value; scheduleSave(); };
+      td.appendChild(input);
+      tr.appendChild(td);
+    });
+    var tdDel = document.createElement("td");
+    tdDel.className = "col-del";
+    var btn = document.createElement("button");
+    btn.className = "icon-btn"; btn.textContent = "✕"; btn.title = "Remove row";
+    btn.onclick = function(){ arr.splice(idx,1); renderAllTablesOnly(); scheduleSave(); if(onDeleteExtra) onDeleteExtra(); };
+    tdDel.appendChild(btn);
+    tr.appendChild(tdDel);
+    tbody.appendChild(tr);
+  });
+}
+
+function renderAllTablesOnly(){
+  renderChangeHistory(); renderDistribution(); renderScope(); renderTeam();
+  renderFrameworks(); renderGuidelines(); renderTools(); renderExport();
+}
+
+function renderChangeHistory(){
+  renderSimpleList("changeHistoryTable", state.changeHistory, ["version","date","remarks"]);
+}
+function renderDistribution(){
+  renderSimpleList("distributionTable", state.distribution, ["name","org","designation","email"]);
+}
+
+function renderScope(){
+  var tbody = document.querySelector("#scopeTable tbody");
+  tbody.innerHTML = "";
+  var cols = ["sr","asset","crit","internalIp","url","publicIp","location","hash","version","other"];
+  state.scope.forEach(function(row, idx){
+    var tr = document.createElement("tr");
+    cols.forEach(function(c){
+      var td = document.createElement("td");
+      if(c === "crit"){
+        var sel = document.createElement("select");
+        ["Critical","High","Medium","Low"].forEach(function(v){
+          var o = document.createElement("option"); o.value=v; o.textContent=v;
+          if(row.crit===v) o.selected = true;
+          sel.appendChild(o);
+        });
+        sel.onchange = function(){ row.crit = sel.value; scheduleSave(); };
+        td.appendChild(sel);
+      } else {
+        var input = document.createElement("input");
+        input.value = row[c] || "";
+        input.style.width = (c==="sr") ? "40px" : "100%";
+        input.oninput = function(){ row[c] = input.value; scheduleSave(); };
+        td.appendChild(input);
+      }
+      tr.appendChild(td);
+    });
+    var tdDel = document.createElement("td"); tdDel.className="col-del";
+    var btn = document.createElement("button"); btn.className="icon-btn"; btn.textContent="✕";
+    btn.onclick = function(){ state.scope.splice(idx,1); renumberScope(); renderScope(); scheduleSave(); };
+    tdDel.appendChild(btn); tr.appendChild(tdDel);
+    tbody.appendChild(tr);
+  });
+}
+function renumberScope(){ state.scope.forEach(function(r,i){ r.sr = String(i+1); }); }
+
+function renderTeam(){
+  var tbody = document.querySelector("#teamTable tbody");
+  tbody.innerHTML = "";
+  state.team.forEach(function(row, idx){
+    var tr = document.createElement("tr");
+    ["sr","name","designation","email","qual"].forEach(function(c){
+      var td = document.createElement("td");
+      var input = document.createElement("input");
+      input.value = row[c] || "";
+      if(c==="sr") input.style.width = "40px";
+      input.oninput = function(){ row[c] = input.value; scheduleSave(); };
+      td.appendChild(input); tr.appendChild(td);
+    });
+    var tdListed = document.createElement("td");
+    var sel = document.createElement("select");
+    ["Yes","No"].forEach(function(v){ var o=document.createElement("option"); o.value=v; o.textContent=v; if(row.listed===v) o.selected=true; sel.appendChild(o); });
+    sel.onchange = function(){ row.listed = sel.value; scheduleSave(); };
+    tdListed.appendChild(sel); tr.appendChild(tdListed);
+    var tdDel = document.createElement("td"); tdDel.className="col-del";
+    var btn = document.createElement("button"); btn.className="icon-btn"; btn.textContent="✕";
+    btn.onclick = function(){ state.team.splice(idx,1); renumberTeam(); renderTeam(); scheduleSave(); };
+    tdDel.appendChild(btn); tr.appendChild(tdDel);
+    tbody.appendChild(tr);
+  });
+}
+function renumberTeam(){ state.team.forEach(function(r,i){ r.sr = String(i+1); }); }
+
+function renderNumberedList(tableId, arr){
+  var tbody = document.querySelector("#"+tableId+" tbody");
+  tbody.innerHTML = "";
+  arr.forEach(function(row, idx){
+    var tr = document.createElement("tr");
+    var tdSr = document.createElement("td"); tdSr.textContent = String(idx+1); tdSr.style.color = "var(--text-faint)";
+    tr.appendChild(tdSr);
+    var tdC = document.createElement("td");
+    var input = document.createElement("input");
+    input.value = row.content || "";
+    input.oninput = function(){ row.content = input.value; scheduleSave(); };
+    tdC.appendChild(input); tr.appendChild(tdC);
+    var tdDel = document.createElement("td"); tdDel.className="col-del";
+    var btn = document.createElement("button"); btn.className="icon-btn"; btn.textContent="✕";
+    btn.onclick = function(){ arr.splice(idx,1); renderNumberedList(tableId, arr); scheduleSave(); };
+    tdDel.appendChild(btn); tr.appendChild(tdDel);
+    tbody.appendChild(tr);
+  });
+}
+function renderFrameworks(){ renderNumberedList("frameworksTable", state.frameworks); }
+function renderGuidelines(){ renderNumberedList("guidelinesTable", state.guidelines); }
+
+function renderTools(){
+  var tbody = document.querySelector("#toolsTable tbody");
+  tbody.innerHTML = "";
+  state.tools.forEach(function(row, idx){
+    var tr = document.createElement("tr");
+    var tdSr = document.createElement("td"); tdSr.textContent = String(idx+1); tdSr.style.color="var(--text-faint)";
+    tr.appendChild(tdSr);
+    ["name","version"].forEach(function(c){
+      var td = document.createElement("td");
+      var input = document.createElement("input");
+      input.value = row[c] || "";
+      input.oninput = function(){ row[c] = input.value; scheduleSave(); };
+      td.appendChild(input); tr.appendChild(td);
+    });
+    var tdLic = document.createElement("td");
+    var sel = document.createElement("select");
+    ["Open Source","Licensed"].forEach(function(v){ var o=document.createElement("option"); o.value=v; o.textContent=v; if(row.license===v) o.selected=true; sel.appendChild(o); });
+    sel.onchange = function(){ row.license = sel.value; scheduleSave(); };
+    tdLic.appendChild(sel); tr.appendChild(tdLic);
+    var tdDel = document.createElement("td"); tdDel.className="col-del";
+    var btn = document.createElement("button"); btn.className="icon-btn"; btn.textContent="✕";
+    btn.onclick = function(){ state.tools.splice(idx,1); renderTools(); scheduleSave(); };
+    tdDel.appendChild(btn); tr.appendChild(tdDel);
+    tbody.appendChild(tr);
+  });
+}
+
+/* ============================= findings ============================= */
+
+function renderFindingsList(){
+  document.getElementById("findingCount").textContent = state.findings.length;
+  var wrap = document.getElementById("findingItems");
+  wrap.innerHTML = "";
+  if(state.findings.length === 0){
+    var e = document.createElement("div");
+    e.className = "empty-state"; e.textContent = "No findings yet.";
+    wrap.appendChild(e);
+    return;
+  }
+  state.findings.forEach(function(f, idx){
+    var item = document.createElement("div");
+    item.className = "finding-item" + (f.id === activeFindingId ? " active" : "");
+    item.onclick = function(){ activeFindingId = f.id; renderFindingsList(); renderFindingEditor(); };
+    var top = document.createElement("div"); top.className = "fi-top";
+    var t = document.createElement("div"); t.className="fi-title"; t.textContent = (idx+1)+". "+(f.title || "Untitled finding");
+    var badge = document.createElement("span"); badge.className = "sev-badge " + SEV_CLASS[f.severity];
+    badge.textContent = f.severity;
+    top.appendChild(t); top.appendChild(badge);
+    item.appendChild(top);
+    var sub = document.createElement("div");
+    sub.style.cssText = "font-size:11px;color:var(--text-faint);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;";
+    sub.textContent = f.affectedAsset || "No asset set";
+    item.appendChild(sub);
+    wrap.appendChild(item);
+  });
+}
+
+function renderFindingEditor(){
+  var host = document.getElementById("findingEditor");
+  host.innerHTML = "";
+  var f = state.findings.find(function(x){return x.id===activeFindingId;});
+  if(!f){
+    var e = document.createElement("div"); e.className = "card empty-state";
+    e.textContent = "Select a finding on the left, or add a new one.";
+    host.appendChild(e);
+    return;
+  }
+
+  var card = document.createElement("div"); card.className = "card";
+
+  var toolbar = document.createElement("div"); toolbar.className = "finding-toolbar";
+  var idx = state.findings.indexOf(f);
+  var up = mkIconBtn("↑","Move up", function(){ if(idx>0){ state.findings.splice(idx,1); state.findings.splice(idx-1,0,f); renderFindingsList(); scheduleSave(); }});
+  var down = mkIconBtn("↓","Move down", function(){ if(idx<state.findings.length-1){ state.findings.splice(idx,1); state.findings.splice(idx+1,0,f); renderFindingsList(); scheduleSave(); }});
+  toolbar.appendChild(up); toolbar.appendChild(down);
+  var spacer = document.createElement("div"); spacer.className="spacer"; toolbar.appendChild(spacer);
+  var del = document.createElement("button"); del.className="btn btn-sm btn-danger"; del.textContent="Delete finding";
+  del.onclick = function(){
+    if(!confirm("Delete this finding?")) return;
+    var i = state.findings.indexOf(f);
+    state.findings.splice(i,1);
+    activeFindingId = state.findings.length ? state.findings[Math.max(0,i-1)].id : null;
+    renderFindingsList(); renderFindingEditor(); renderExport(); scheduleSave();
+  };
+  toolbar.appendChild(del);
+  card.appendChild(toolbar);
+  host.appendChild(mkAiCard(f));
+
+  card.appendChild(mkField("Finding title", f, "title", "e.g. Insecure Cookie Flags", function(){renderFindingsList(); renderExport();}));
+
+  var row1 = document.createElement("div"); row1.className="row";
+  row1.appendChild(mkField("Affected Asset", f, "affectedAsset", "https://app.example.com/charge/", function(){renderFindingsList(); renderExport();}));
+  row1.appendChild(mkSelectField("Status", f, "status", ["New","Repeat"]));
+  card.appendChild(row1);
+
+  card.appendChild(mkField("Observation (one to two lines)", f, "observation", "Short observation summary...", null, true, 60));
+  card.appendChild(mkField("Detailed Observation (flowing prose, no bullet points)", f, "detailedObservation", "During the assessment it was observed that...", null, true, 160));
+
+  /* severity + cwe */
+  var row2 = document.createElement("div"); row2.className="row";
+  row2.appendChild(mkSelectField("Severity", f, "severity", SEVERITIES, function(){renderFindingsList(); renderExport();}));
+  row2.appendChild(mkField("CWE", f, "cwe", "CWE-614"));
+  card.appendChild(row2);
+
+  /* CVSS */
+  var cvssHead = document.createElement("h2"); cvssHead.textContent = "CVSS v3.1";
+  var toggleWrap = document.createElement("span"); toggleWrap.className="hint";
+  var toggleLbl = document.createElement("label"); toggleLbl.style.cssText="display:inline-flex;align-items:center;gap:5px;font-weight:400;text-transform:none;cursor:pointer;";
+  var toggleCb = document.createElement("input"); toggleCb.type="checkbox"; toggleCb.style.width="auto"; toggleCb.checked = f.useCalculator !== false;
+  toggleCb.onchange = function(){ f.useCalculator = toggleCb.checked; renderFindingEditor(); scheduleSave(); };
+  toggleLbl.appendChild(toggleCb); toggleLbl.appendChild(document.createTextNode(" use calculator (uncheck to enter score/vector manually)"));
+  toggleWrap.appendChild(toggleLbl); cvssHead.appendChild(toggleWrap);
+  card.appendChild(cvssHead);
+
+  if(f.useCalculator !== false){
+    var grid = document.createElement("div"); grid.className = "cvss-grid";
+    Object.keys(CVSS_METRICS).forEach(function(key){
+      var m = CVSS_METRICS[key];
+      var field = document.createElement("div"); field.className="field"; field.style.marginBottom="4px";
+      var lbl = document.createElement("label"); lbl.textContent = m.label + " (" + key + ")"; field.appendChild(lbl);
+      var sel = document.createElement("select");
+      m.options.forEach(function(opt){
+        var o = document.createElement("option"); o.value = opt[0]; o.textContent = opt[0]+" — "+opt[1];
+        if(f.cvssMetrics[key] === opt[0]) o.selected = true;
+        sel.appendChild(o);
+      });
+      sel.onchange = function(){ f.cvssMetrics[key] = sel.value; recomputeCvss(f); refreshCvssBox(); scheduleSave(); };
+      field.appendChild(sel);
+      grid.appendChild(field);
+    });
+    card.appendChild(grid);
+    recomputeCvss(f);
+  }
+
+  var box = document.createElement("div"); box.id = "cvssBox_"+f.id; box.className = "cvss-score-box";
+  card.appendChild(box);
+  function refreshCvssBox(){
+    box.innerHTML = "";
+    var num = document.createElement("div"); num.className="cvss-score-num";
+    num.textContent = f.cvssScore || "—";
+    var right = document.createElement("div");
+    var vecRow = document.createElement("div"); vecRow.className = "cvss-vector-text";
+    vecRow.textContent = f.cvssVector || "No vector set";
+    right.appendChild(vecRow);
+    box.appendChild(num); box.appendChild(right);
+  }
+  refreshCvssBox();
+
+  if(f.useCalculator === false){
+    var manRow = document.createElement("div"); manRow.className="row"; manRow.style.marginTop="10px";
+    manRow.appendChild(mkField("CVSS Score", f, "cvssScore", "5.3", function(){refreshCvssBox();}));
+    manRow.appendChild(mkField("CVSS Vector", f, "cvssVector", "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:L/I:N/A:N", function(){refreshCvssBox();}));
+    card.appendChild(manRow);
+  }
+
+  card.appendChild(mkField("Recommendation", f, "recommendation", "It is recommended to...", null, true, 120));
+
+  var row3 = document.createElement("div"); row3.className="row";
+  row3.appendChild(mkField("Reference", f, "reference", "N/A"));
+  card.appendChild(row3);
+
+  /* evidence */
+  var evH = document.createElement("h2"); evH.textContent = "Evidence / Proof of Concept";
+  card.appendChild(evH);
+  card.appendChild(mkField("POC notes (URL, request, steps)", f, "pocText", "https://app.example.com/charge/", null, true, 60));
+
+  var drop = document.createElement("div"); drop.className = "evidence-drop"; drop.tabIndex = 0;
+  drop.textContent = "Click here, then paste a screenshot (Ctrl/Cmd+V) — or drag and drop image files";
+  drop.onpaste = function(ev){ handleImagePaste(ev, f); };
+  drop.ondragover = function(ev){ ev.preventDefault(); drop.classList.add("drag"); };
+  drop.ondragleave = function(){ drop.classList.remove("drag"); };
+  drop.ondrop = function(ev){
+    ev.preventDefault(); drop.classList.remove("drag");
+    var files = ev.dataTransfer.files;
+    for(var i=0;i<files.length;i++) addImageFile(files[i], f);
+  };
+  card.appendChild(drop);
+
+  var thumbs = document.createElement("div"); thumbs.className = "evidence-thumbs"; thumbs.id = "thumbs_"+f.id;
+  card.appendChild(thumbs);
+  renderThumbs(f, thumbs);
+
+  host.appendChild(card);
+}
+
+function mkIconBtn(txt, title, fn){
+  var b = document.createElement("button"); b.className="icon-btn"; b.style.width="30px"; b.style.height="30px";
+  b.textContent = txt; b.title = title; b.onclick = fn;
+  return b;
+}
+
+function mkField(labelText, obj, key, placeholder, onChange, isTextarea, minH){
+  var field = document.createElement("div"); field.className = "field";
+  var lbl = document.createElement("label"); lbl.textContent = labelText; field.appendChild(lbl);
+  var el = document.createElement(isTextarea ? "textarea" : "input");
+  el.value = obj[key] || "";
+  if(placeholder) el.placeholder = placeholder;
+  if(isTextarea && minH) el.style.minHeight = minH+"px";
+  el.oninput = function(){ obj[key] = el.value; scheduleSave(); if(onChange) onChange(); };
+  field.appendChild(el);
+  return field;
+}
+
+function mkSelectField(labelText, obj, key, options, onChange){
+  var field = document.createElement("div"); field.className="field";
+  var lbl = document.createElement("label"); lbl.textContent = labelText; field.appendChild(lbl);
+  var sel = document.createElement("select");
+  options.forEach(function(v){ var o=document.createElement("option"); o.value=v; o.textContent=v; if(obj[key]===v) o.selected=true; sel.appendChild(o); });
+  sel.onchange = function(){ obj[key]=sel.value; scheduleSave(); if(onChange) onChange(); };
+  field.appendChild(sel);
+  return field;
+}
+
+/* ---- evidence images ---- */
+
+function handleImagePaste(ev, f){
+  var items = (ev.clipboardData || window.clipboardData).items;
+  var handled = false;
+  for(var i=0;i<items.length;i++){
+    if(items[i].type.indexOf("image") !== -1){
+      var file = items[i].getAsFile();
+      addImageFile(file, f);
+      handled = true;
+    }
+  }
+  if(handled) ev.preventDefault();
+}
+
+function addImageFile(file, f){
+  var reader = new FileReader();
+  reader.onload = function(){
+    f.images.push({data:reader.result, name:file.name || "evidence.png"});
+    var thumbs = document.getElementById("thumbs_"+f.id);
+    if(thumbs) renderThumbs(f, thumbs);
+    scheduleSave();
+  };
+  reader.readAsDataURL(file);
+}
+
+function renderThumbs(f, container){
+  container.innerHTML = "";
+  f.images.forEach(function(img, idx){
+    var t = document.createElement("div"); t.className = "thumb";
+    var im = document.createElement("img"); im.src = img.data; t.appendChild(im);
+    var rm = document.createElement("button"); rm.className="rm"; rm.textContent="✕";
+    rm.onclick = function(){ f.images.splice(idx,1); renderThumbs(f, container); scheduleSave(); };
+    t.appendChild(rm);
+    container.appendChild(t);
+  });
+}
+
+/* ---- CVSS 3.1 base score calculation ---- */
+
+function recomputeCvss(f){
+  var m = f.cvssMetrics;
+  var W = {
+    AV:{N:0.85,A:0.62,L:0.55,P:0.20},
+    AC:{L:0.77,H:0.44},
+    UI:{N:0.85,R:0.62},
+    PR_U:{N:0.85,L:0.62,H:0.27},
+    PR_C:{N:0.85,L:0.68,H:0.50},
+    CIA:{N:0,L:0.22,H:0.56}
+  };
+  var av = W.AV[m.AV], ac = W.AC[m.AC], ui = W.UI[m.UI];
+  var pr = (m.S === "C") ? W.PR_C[m.PR] : W.PR_U[m.PR];
+  var c = W.CIA[m.C], i = W.CIA[m.I], a = W.CIA[m.A];
+
+  var iscBase = 1 - ((1-c)*(1-i)*(1-a));
+  var impact, exploitability = 8.22*av*ac*pr*ui;
+  var score;
+
+  if(m.S === "C"){
+    impact = 7.52*(iscBase-0.029) - 3.25*Math.pow(iscBase-0.02, 15);
+    score = impact <= 0 ? 0 : roundUp1(Math.min(1.08*(impact+exploitability), 10));
+  } else {
+    impact = 6.42*iscBase;
+    score = impact <= 0 ? 0 : roundUp1(Math.min(impact+exploitability, 10));
+  }
+
+  var vector = "CVSS:3.1/AV:"+m.AV+"/AC:"+m.AC+"/PR:"+m.PR+"/UI:"+m.UI+"/S:"+m.S+"/C:"+m.C+"/I:"+m.I+"/A:"+m.A;
+  f.cvssScore = score.toFixed(1);
+  f.cvssVector = vector;
+
+  var band = score === 0 ? "Informational" : score < 4 ? "Low" : score < 7 ? "Medium" : score < 9 ? "High" : "Critical";
+  f.severity = band;
+}
+
+function roundUp1(x){
+  var int = Math.round(x*100000);
+  if(int % 10000 === 0) return int/100000;
+  return (Math.floor(int/10000)+1)/10;
+}
+
+/* ============================= export tab (preview) ============================= */
+
+function renderExport(){
+  var stats = document.getElementById("severityStats");
+  stats.innerHTML = "";
+  var counts = {Critical:0,High:0,Medium:0,Low:0,Informational:0};
+  state.findings.forEach(function(f){ counts[f.severity] = (counts[f.severity]||0)+1; });
+  SEVERITIES.forEach(function(s){
+    var chip = document.createElement("div");
+    chip.className = "stat-chip " + SEV_CLASS[s];
+    chip.textContent = s + ": " + counts[s];
+    stats.appendChild(chip);
+  });
+
+  var table = document.getElementById("execPreviewTable");
+  var thead = "<thead><tr><th>Sr.</th><th>Affected Asset</th><th>Observation / Title</th><th>CVE / CWE</th><th>Severity</th><th>Recommendation</th><th>Ref.</th><th>New/Repeat</th></tr></thead>";
+  var rows = state.findings.map(function(f, idx){
+    return "<tr><td>"+(idx+1)+"</td><td>"+escapeHtml(f.affectedAsset)+"</td><td>"+escapeHtml(f.title)+"</td><td>"+escapeHtml(f.cwe)+"</td><td><span class='sev-badge "+SEV_CLASS[f.severity]+"'>"+f.severity+"</span></td><td>"+escapeHtml(truncate(f.recommendation,80))+"</td><td>"+escapeHtml(f.reference)+"</td><td>"+escapeHtml(f.status)+"</td></tr>";
+  }).join("");
+  table.innerHTML = thead + "<tbody>"+(rows || "<tr><td colspan='8' style=\"color:var(--text-faint);padding:14px;\">No findings yet.</td></tr>")+"</tbody>";
+}
+
+function truncate(s, n){ s = s||""; return s.length>n ? s.slice(0,n)+"…" : s; }
+function escapeHtml(s){
+  return (s||"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+}
+
+/* ============================= tabs ============================= */
+
+document.getElementById("navlist").addEventListener("click", function(ev){
+  var item = ev.target.closest(".navitem");
+  if(!item) return;
+  activeTab = item.getAttribute("data-tab");
+  document.querySelectorAll(".navitem").forEach(function(n){ n.classList.toggle("active", n===item); });
+  document.querySelectorAll(".panel").forEach(function(p){ p.classList.toggle("active", p.getAttribute("data-panel")===activeTab); });
+  if(activeTab === "export") renderExport();
+});
+
+/* ============================= add-row buttons ============================= */
+
+document.getElementById("addChangeRow").onclick = function(){ state.changeHistory.push({version:"",date:"",remarks:""}); renderChangeHistory(); scheduleSave(); };
+document.getElementById("addDistRow").onclick = function(){ state.distribution.push({name:"",org:"",designation:"",email:""}); renderDistribution(); scheduleSave(); };
+document.getElementById("addScopeRow").onclick = function(){ state.scope.push({sr:String(state.scope.length+1),asset:"",crit:"Medium",internalIp:"NA",url:"",publicIp:"NA",location:"",hash:"NA",version:"NA",other:"NA"}); renderScope(); scheduleSave(); };
+document.getElementById("addTeamRow").onclick = function(){ state.team.push({sr:String(state.team.length+1),name:"",designation:"",email:"",qual:"",listed:"Yes"}); renderTeam(); scheduleSave(); };
+document.getElementById("addFrameworkRow").onclick = function(){ state.frameworks.push({content:""}); renderFrameworks(); scheduleSave(); };
+document.getElementById("addGuidelineRow").onclick = function(){ state.guidelines.push({content:""}); renderGuidelines(); scheduleSave(); };
+document.getElementById("addToolRow").onclick = function(){ state.tools.push({name:"",version:"",license:"Open Source"}); renderTools(); scheduleSave(); };
+document.getElementById("btnAddFinding").onclick = function(){
+  var f = newFinding();
+  state.findings.push(f);
+  activeFindingId = f.id;
+  renderFindingsList(); renderFindingEditor(); renderExport(); scheduleSave();
+};
+
+/* ============================= report switching ============================= */
+
+document.getElementById("btnNewReport").onclick = function(){ startNewReport(false); };
+document.getElementById("reportSwitcher").onchange = function(ev){ openReport(ev.target.value); };
+document.getElementById("btnDuplicateReport").onclick = function(){
+  var copy = JSON.parse(JSON.stringify(state));
+  copy.title = (copy.title || "Untitled Report") + " (copy)";
+  reportId = "r"+Date.now()+Math.random().toString(36).slice(2,6);
+  state = copy;
+  document.getElementById("reportTitleInput").value = state.title;
+  persistNowThenRefreshSwitcher();
+};
+document.getElementById("btnDeleteReport").onclick = function(){
+  if(!confirm("Delete this report permanently? This cannot be undone.")) return;
+  var idToDelete = reportId;
+  deleteReportStorage(idToDelete).then(function(){
+    return window.storage.get("reports-index").catch(function(){return null;});
+  }).then(function(res){
+    var idx = [];
+    try{ idx = res ? JSON.parse(res.value) : []; }catch(e){ idx = []; }
+    idx = idx.filter(function(e){ return e.id !== idToDelete; });
+    return window.storage.set("reports-index", JSON.stringify(idx)).then(function(){ return idx; });
+  }).then(function(idx){
+    populateSwitcher(idx);
+    if(idx.length){ openReport(idx[0].id); }
+    else { startNewReport(true); }
+    toast("Report deleted");
+  }).catch(function(err){ console.error(err); toast("Delete failed"); });
+};
+
+function persistNowThenRefreshSwitcher(){
+  var payload = JSON.stringify(state);
+  window.storage.set("report:"+reportId, payload).then(updateIndex).then(function(){
+    return loadIndex();
+  }).then(function(idx){
+    populateSwitcher(idx);
+    document.getElementById("reportSwitcher").value = reportId;
+    renderAll();
+    toast("Report duplicated");
+  }).catch(function(err){ console.error(err); });
+}
+
+document.getElementById("reportTitleInput").addEventListener("input", function(){ scheduleSave(); });
+
+/* ============================= JSON import/export ============================= */
+
+function doExportJson(){
+  var blob = new Blob([JSON.stringify(state, null, 2)], {type:"application/json"});
+  var a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = (state.title || "report").replace(/[^a-z0-9\-_ ]/gi,"_") + ".json";
+  a.click();
+}
+document.getElementById("btnExportJson").onclick = doExportJson;
+document.getElementById("btnExportJson2").onclick = doExportJson;
+
+function doImportJson(){ document.getElementById("importFile").click(); }
+document.getElementById("btnImportJson").onclick = doImportJson;
+document.getElementById("btnImportJson2").onclick = doImportJson;
+document.getElementById("importFile").onchange = function(ev){
+  var file = ev.target.files[0];
+  if(!file) return;
+  var reader = new FileReader();
+  reader.onload = function(){
+    try{
+      var imported = JSON.parse(reader.result);
+      reportId = "r"+Date.now()+Math.random().toString(36).slice(2,6);
+      state = Object.assign(defaultState(), imported);
+      activeFindingId = state.findings.length ? state.findings[0].id : null;
+      renderAll();
+      persistNowThenRefreshSwitcher();
+    }catch(e){
+      toast("Could not read that JSON file");
+    }
+  };
+  reader.readAsText(file);
+  ev.target.value = "";
+};
+
+/* ============================= AI assist ============================= */
+
+var AI_PROVIDERS = {
+  openai:     {label:"OpenAI",                      baseUrl:"https://api.openai.com/v1",        model:"gpt-6-luna",     api:"openai"},
+  deepseek:   {label:"DeepSeek",                    baseUrl:"https://api.deepseek.com",         model:"deepseek-flash", api:"openai"},
+  anthropic:  {label:"Anthropic (Claude)",          baseUrl:"https://api.anthropic.com/v1",     model:"claude-haiku-5-5", api:"anthropic"},
+  gemini:     {label:"Google Gemini",               baseUrl:"https://generativelanguage.googleapis.com/v1beta/openai", model:"", api:"openai"},
+  openrouter: {label:"OpenRouter",                  baseUrl:"https://openrouter.ai/api/v1",     model:"", api:"openai"},
+  groq:       {label:"Groq",                        baseUrl:"https://api.groq.com/openai/v1",   model:"", api:"openai"},
+  ollama:     {label:"Ollama (local)",              baseUrl:"http://localhost:11434/v1",        model:"", api:"openai",
+               note:"Start Ollama with OLLAMA_ORIGINS=* so the browser may call it. No key needed."},
+  custom:     {label:"Other OpenAI-compatible API", baseUrl:"",                                 model:"", api:"openai",
+               note:"Any endpoint that accepts POST {base}/chat/completions in OpenAI format."}
+};
+var AI_SETTINGS_KEY = "certin-ai-settings";
+
+function loadAiSettings(){
+  var s = null;
+  try{ s = JSON.parse(localStorage.getItem(AI_SETTINGS_KEY)); }catch(e){}
+  if(!s) s = {provider:"openai", baseUrl:AI_PROVIDERS.openai.baseUrl, model:AI_PROVIDERS.openai.model, key:"", temp:0.3, extra:""};
+  return s;
+}
+function saveAiSettings(s){ localStorage.setItem(AI_SETTINGS_KEY, JSON.stringify(s)); }
+function aiConfigured(){ var s = loadAiSettings(); return !!(s.baseUrl && s.model && (s.key || s.provider === "ollama")); }
+
+function openAiSettings(){
+  var s = loadAiSettings();
+  var sel = document.getElementById("ai_provider");
+  sel.innerHTML = "";
+  Object.keys(AI_PROVIDERS).forEach(function(k){
+    var o = document.createElement("option"); o.value = k; o.textContent = AI_PROVIDERS[k].label; sel.appendChild(o);
+  });
+  sel.value = s.provider;
+  document.getElementById("ai_baseUrl").value = s.baseUrl;
+  document.getElementById("ai_model").value = s.model;
+  document.getElementById("ai_key").value = s.key;
+  document.getElementById("ai_temp").value = s.temp;
+  document.getElementById("ai_extra").value = s.extra || "";
+  document.getElementById("ai_note").textContent = AI_PROVIDERS[s.provider].note || "";
+  document.getElementById("ai_testStatus").textContent = "";
+  sel.onchange = function(){
+    var p = AI_PROVIDERS[sel.value];
+    document.getElementById("ai_baseUrl").value = p.baseUrl;
+    document.getElementById("ai_model").value = p.model;
+    document.getElementById("ai_note").textContent = p.note || "";
+  };
+  document.getElementById("aiModal").classList.add("show");
+}
+function readAiForm(){
+  return {
+    provider:document.getElementById("ai_provider").value,
+    baseUrl:document.getElementById("ai_baseUrl").value.trim().replace(/\/+$/,""),
+    model:document.getElementById("ai_model").value.trim(),
+    key:document.getElementById("ai_key").value.trim(),
+    temp:parseFloat(document.getElementById("ai_temp").value) || 0,
+    extra:document.getElementById("ai_extra").value.trim()
+  };
+}
+document.getElementById("btnAiSettings").onclick = openAiSettings;
+document.getElementById("ai_cancel").onclick = function(){ document.getElementById("aiModal").classList.remove("show"); };
+document.getElementById("ai_save").onclick = function(){
+  saveAiSettings(readAiForm());
+  document.getElementById("aiModal").classList.remove("show");
+  toast("AI settings saved");
+  if(activeTab === "findings") renderFindingEditor();
+};
+document.getElementById("ai_test").onclick = function(){
+  var st = document.getElementById("ai_testStatus");
+  st.className = "ai-status"; st.textContent = "Testing…";
+  callLLM(readAiForm(), "Reply with the JSON object {\"ok\":true} and nothing else.", "ping").then(function(txt){
+    st.textContent = "Connected. Model replied: " + truncate(txt.trim(), 80);
+  }).catch(function(err){ st.className = "ai-status err"; st.textContent = err.message; });
+};
+
+function callLLM(s, system, user){
+  var p = AI_PROVIDERS[s.provider] || AI_PROVIDERS.custom;
+  if(!s.baseUrl || !s.model) return Promise.reject(new Error("Set the API base URL and model in AI settings."));
+  var url, headers = {"Content-Type":"application/json"}, body;
+  if(p.api === "anthropic"){
+    url = s.baseUrl + "/messages";
+    headers["x-api-key"] = s.key;
+    headers["anthropic-version"] = "2023-06-01";
+    headers["anthropic-dangerous-direct-browser-access"] = "true";
+    body = {model:s.model, max_tokens:2000, temperature:s.temp, system:system, messages:[{role:"user", content:user}]};
+  } else {
+    url = s.baseUrl + "/chat/completions";
+    if(s.key) headers["Authorization"] = "Bearer " + s.key;
+    body = {model:s.model, temperature:s.temp, messages:[{role:"system", content:system},{role:"user", content:user}]};
+  }
+  return fetch(url, {method:"POST", headers:headers, body:JSON.stringify(body)}).catch(function(){
+    throw new Error("Could not reach " + url + ". Check the URL and your connection. If you opened this builder inside a Claude artifact, open the .html file directly in your browser instead.");
+  }).then(function(r){
+    return r.text().then(function(t){
+      var j = null; try{ j = JSON.parse(t); }catch(e){}
+      if(!r.ok){
+        var msg = (j && j.error && (j.error.message || j.error)) || t.slice(0,200);
+        throw new Error("Provider error " + r.status + ": " + msg);
+      }
+      if(!j) throw new Error("Provider returned something that isn't JSON.");
+      var out = p.api === "anthropic"
+        ? (j.content || []).filter(function(c){return c.type==="text";}).map(function(c){return c.text;}).join("")
+        : (j.choices && j.choices[0] && j.choices[0].message && j.choices[0].message.content);
+      if(!out) throw new Error("The model returned an empty reply.");
+      return out;
+    });
+  });
+}
+
+function aiSystemPrompt(extra){
+  return [
+    "You are a senior penetration tester writing findings for a CERT-In empanelled VAPT audit report.",
+    "The tester gives you a short description of one vulnerability. Expand it into a complete, professional finding.",
+    "Reply with ONLY one JSON object, no markdown, no code fences, with exactly these keys:",
+    '{"title":string, "affectedAsset":string, "observation":string, "detailedObservation":string, "cwe":string,',
+    ' "cvss":{"AV":"N|A|L|P","AC":"L|H","PR":"N|L|H","UI":"N|R","S":"U|C","C":"N|L|H","I":"N|L|H","A":"N|L|H"},',
+    ' "recommendation":string, "reference":string}',
+    "Rules:",
+    "- title: concise industry-standard vulnerability name in Title Case, e.g. \"Default Credentials Enabled on PRTG Network Monitor\".",
+    "- affectedAsset: the URL, host, IP or endpoint if the tester mentioned one, else an empty string. Never invent one.",
+    "- observation: one or two sentences starting \"During the assessment, it was observed that\".",
+    "- detailedObservation: one flowing paragraph of 70 to 130 words, no bullet points. Describe what was found and how it was confirmed, then what an attacker could achieve and the business impact. Only state facts the tester gave; describe impact as potential (\"could\", \"may\").",
+    "- cwe: the single most specific CWE as \"CWE-<number>\".",
+    "- cvss: CVSS v3.1 base metrics that honestly fit what the tester described. Be conservative: do not set C/I/A to H unless the description supports it.",
+    "- recommendation: one paragraph starting \"It is recommended to\" with concrete, actionable fixes.",
+    "- reference: one or two authoritative URLs (OWASP, MITRE CWE, vendor advisory) separated by a newline, or \"N/A\".",
+    "- Use formal Indian/British English spelling. Do not mention AI.",
+    extra ? "Additional instructions from the tester: " + extra : ""
+  ].join("\n");
+}
+
+function parseAiJson(txt){
+  var t = txt.trim().replace(/^```(?:json)?\s*/i,"").replace(/```\s*$/,"");
+  var a = t.indexOf("{"), b = t.lastIndexOf("}");
+  if(a < 0 || b < a) throw new Error("The model did not return JSON. Try again or use a stronger model.");
+  return JSON.parse(t.slice(a, b+1));
+}
+
+var CVSS_ALLOWED = {AV:"NALP", AC:"LH", PR:"NLH", UI:"NR", S:"UC", C:"NLH", I:"NLH", A:"NLH"};
+var AI_FIELDS = ["title","affectedAsset","observation","detailedObservation","cwe","recommendation","reference","severity","cvssScore","cvssVector","cvssMetrics","useCalculator"];
+var aiUndo = {};
+
+function applyAiResult(f, r){
+  aiUndo[f.id] = JSON.parse(JSON.stringify(AI_FIELDS.reduce(function(o,k){ o[k]=f[k]; return o; }, {})));
+  ["title","observation","detailedObservation","recommendation"].forEach(function(k){ if(typeof r[k]==="string" && r[k].trim()) f[k] = r[k].trim(); });
+  if(typeof r.affectedAsset==="string" && r.affectedAsset.trim()) f.affectedAsset = r.affectedAsset.trim();
+  if(typeof r.cwe==="string" && /CWE-\d+/i.test(r.cwe)) f.cwe = r.cwe.match(/CWE-\d+/i)[0].toUpperCase();
+  if(typeof r.reference==="string" && r.reference.trim()) f.reference = r.reference.trim();
+  if(r.cvss && typeof r.cvss === "object"){
+    var m = Object.assign({}, f.cvssMetrics);
+    Object.keys(CVSS_ALLOWED).forEach(function(k){
+      var v = String(r.cvss[k]||"").toUpperCase().charAt(0);
+      if(v && CVSS_ALLOWED[k].indexOf(v) >= 0) m[k] = v;
+    });
+    f.cvssMetrics = m;
+    f.useCalculator = true;
+    recomputeCvss(f);   // also sets severity from the score
+  }
+}
+
+function generateFindingWithAi(f, sentence, statusEl, btn){
+  var s = loadAiSettings();
+  if(!aiConfigured()){ openAiSettings(); return; }
+  if(!sentence.trim()){ statusEl.className="ai-status err"; statusEl.textContent = "Write a sentence describing the vulnerability first."; return; }
+  btn.disabled = true; btn.textContent = "Generating…";
+  statusEl.className = "ai-status"; statusEl.textContent = "Asking " + (AI_PROVIDERS[s.provider]||{}).label + " (" + s.model + ")…";
+  var audit = (state.meta && state.meta.typeOfAudit) || "Web Application Security";
+  var user = "Type of audit: " + audit + "\nTester's description: " + sentence.trim();
+  callLLM(s, aiSystemPrompt(s.extra), user).then(function(txt){
+    var r = parseAiJson(txt);
+    f.aiPrompt = sentence.trim();
+    applyAiResult(f, r);
+    renderFindingsList(); renderFindingEditor(); renderExport(); scheduleSave();
+    toast("Finding filled. Review it, then paste your PoC and steps.");
+  }).catch(function(err){
+    btn.disabled = false; btn.textContent = "✨ Generate";
+    statusEl.className = "ai-status err"; statusEl.textContent = err.message;
+  });
+}
+
+function mkAiCard(f){
+  var card = document.createElement("div"); card.className = "card ai-card";
+  var h = document.createElement("h2"); h.textContent = "✨ Generate with AI";
+  var hint = document.createElement("span"); hint.className = "hint";
+  var s = loadAiSettings();
+  hint.textContent = aiConfigured() ? ((AI_PROVIDERS[s.provider]||{}).label + " · " + s.model) : "not set up yet";
+  h.appendChild(hint);
+  var gear = document.createElement("button"); gear.className = "btn btn-sm"; gear.textContent = "⚙ Settings"; gear.style.marginLeft = "auto";
+  gear.onclick = openAiSettings; h.appendChild(gear);
+  card.appendChild(h);
+
+  var row = document.createElement("div"); row.className = "ai-row";
+  var ta = document.createElement("textarea");
+  ta.placeholder = "Describe the vulnerability in a sentence, e.g. \"PRTG at https://10.0.0.5 accepts default creds prtgadmin:prtgadmin, full admin access\"";
+  ta.value = f.aiPrompt || "";
+  var actions = document.createElement("div"); actions.className = "ai-actions";
+  var go = document.createElement("button"); go.className = "btn btn-teal"; go.textContent = "✨ Generate";
+  var status = document.createElement("div"); status.className = "ai-status";
+  go.onclick = function(){ generateFindingWithAi(f, ta.value, status, go); };
+  ta.onkeydown = function(ev){ if(ev.key === "Enter" && (ev.ctrlKey || ev.metaKey)) go.click(); };
+  actions.appendChild(go);
+  if(aiUndo[f.id]){
+    var undo = document.createElement("button"); undo.className = "btn btn-sm"; undo.textContent = "↶ Undo";
+    undo.onclick = function(){ Object.assign(f, aiUndo[f.id]); delete aiUndo[f.id]; renderFindingsList(); renderFindingEditor(); renderExport(); scheduleSave(); };
+    actions.appendChild(undo);
+  }
+  row.appendChild(ta); row.appendChild(actions);
+  card.appendChild(row);
+  status.textContent = aiConfigured() ? "Fills title, observations, CWE, CVSS, severity, recommendation and references. Your PoC and screenshots are left alone. Ctrl+Enter to run." : "Click ⚙ Settings to add your API key first.";
+  card.appendChild(status);
+  return card;
+}
+
+/* ============================= toast ============================= */
+
+var toastTimer;
+function toast(msg){
+  var t = document.getElementById("toast");
+  t.textContent = msg;
+  t.classList.add("show");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(function(){ t.classList.remove("show"); }, 2400);
+}
+
+/* ============================= WORD EXPORT ============================= */
+
+function buildWordDoc(){
+  var m = state.meta;
+  var client = m.clientCompanyName || "Client";
+
+  var css =
+  "body{font-family:Calibri,Arial,sans-serif;font-size:11pt;color:#1a1a1a;}"+
+  "h1{font-size:16pt;color:#153050;margin:26pt 0 10pt;mso-style-name:'Heading 1';}"+
+  "h2{font-size:13pt;color:#153050;margin:16pt 0 8pt;mso-style-name:'Heading 2';}"+
+  "p{margin:0 0 8pt;line-height:1.4;}"+
+  "table{border-collapse:collapse;width:100%;margin:8pt 0 14pt;}"+
+  "td,th{border:1px solid #9aa5b1;padding:6pt 8pt;vertical-align:top;font-size:10pt;}"+
+  "th{background:#153050;color:#ffffff;font-weight:bold;}"+
+  ".labelcell{background:#eef2f7;font-weight:bold;width:28%;}"+
+  ".coverbox{text-align:center;margin-top:70pt;}"+
+  ".coverbox .t1{font-size:24pt;font-weight:bold;color:#153050;}"+
+  ".coverbox .t2{font-size:18pt;color:#153050;margin-top:4pt;}"+
+  ".coverbox .t3{font-size:13pt;margin-top:30pt;}"+
+  ".coverbox .t4{font-size:17pt;font-weight:bold;margin-top:6pt;}"+
+  ".pagebreak{mso-special-character:line-break;page-break-before:always;}"+
+  ".findingbox{border:1.5px solid #153050;padding:10pt 12pt;margin:8pt 0 18pt;}"+
+  ".findingbox p{margin:0 0 7pt;}"+
+  ".findbadge{display:inline-block;padding:2pt 8pt;font-weight:bold;border-radius:2pt;}"+
+  "img{max-width:520pt;margin:6pt 0;}"+
+  ".small{font-size:9.5pt;color:#555;}";
+
+  var html = [];
+  html.push('<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" xmlns="http://www.w3.org/TR/REC-html40">');
+  html.push('<head><meta charset="utf-8"><title>'+escapeHtml(m.documentTitle||"Report")+'</title>');
+  html.push('<!--[if gte mso 9]><xml><w:WordDocument><w:View>Print</w:View><w:Zoom>100</w:Zoom><w:DoNotOptimizeForBrowser/></w:WordDocument></xml><![endif]-->');
+  html.push('<style>'+css+'</style></head><body>');
+
+  /* Cover page */
+  html.push('<div class="coverbox">');
+  html.push('<div class="t1">'+escapeHtml(m.typeOfAudit || "Security")+'</div>');
+  html.push('<div class="t2">Report</div>');
+  html.push('<div class="t3">For</div>');
+  html.push('<div class="t4">'+escapeHtml(client)+'</div>');
+  html.push('</div>');
+  html.push('<p style="margin-top:60pt;"><b>Audit Report</b></p>');
+  html.push(kvTable([
+    ["Report Release Date", m.reportReleaseDate],
+    ["Type of Audit", m.typeOfAudit],
+    ["Type of Audit Report", m.typeOfAuditReport],
+    ["Period", (m.periodFrom||"")+" to "+(m.periodTo||"")]
+  ]));
+
+  html.push('<p class="pagebreak"></p>');
+  html.push('<p><b>Document Control</b></p>');
+  html.push(kvTable([
+    ["Document Title", m.documentTitle],
+    ["Document ID", m.documentId],
+    ["Document Version", m.documentVersion],
+    ["Prepared by", m.preparedBy],
+    ["Reviewed by", m.reviewedBy],
+    ["Approved by", m.approvedBy],
+    ["Released by", m.releasedBy],
+    ["Release date", m.releaseDate]
+  ]));
+
+  html.push('<table><tr><th>Version</th><th>Date</th><th>Remarks / Reason of change</th></tr>');
+  state.changeHistory.forEach(function(r){
+    html.push('<tr><td>'+escapeHtml(r.version)+'</td><td>'+escapeHtml(r.date)+'</td><td>'+escapeHtml(r.remarks)+'</td></tr>');
+  });
+  html.push('</table>');
+
+  html.push('<table><tr><th>Name</th><th>Organization</th><th>Designation</th><th>Email Id</th></tr>');
+  state.distribution.forEach(function(r){
+    html.push('<tr><td>'+escapeHtml(r.name)+'</td><td>'+escapeHtml(r.org)+'</td><td>'+escapeHtml(r.designation)+'</td><td>'+escapeHtml(r.email)+'</td></tr>');
+  });
+  html.push('</table>');
+
+  /* Introduction */
+  html.push('<h1 class="pagebreak">Introduction</h1>');
+  html.push('<p><b>[Auditor Company Name]</b>, which has been empaneled by CERT-IN and hereafter referred to as <b>the Auditor</b>, has been engaged by <b>'+escapeHtml(client)+'</b> hereafter referred to as <b>'+escapeHtml(shortName(client))+'</b> for achieving readiness towards Security Testing.</p>');
+  html.push('<p>The objective of '+escapeHtml(m.typeOfAudit||"Security")+' Testing is to understand as-is technical control implementation and gauge risk exposure of <b>'+escapeHtml(shortName(client))+'</b> based on the severity of the identified vulnerabilities.</p>');
+
+  /* Engagement Scope */
+  html.push('<h1>Engagement Scope</h1>');
+  html.push('<p>The security testing was conducted from '+escapeHtml(m.periodFrom)+' to '+escapeHtml(m.periodTo)+'. The scope of the testing conducted for <b>'+escapeHtml(shortName(client))+'</b> included the below '+state.scope.length+' asset(s):</p>');
+  html.push('<table><tr><th>Sr. No</th><th>Asset Description</th><th>Criticality</th><th>Internal IP</th><th>URL</th><th>Public IP</th><th>Location</th><th>Hash Value</th><th>Version</th><th>Other details</th></tr>');
+  state.scope.forEach(function(r){
+    html.push('<tr><td>'+escapeHtml(r.sr)+'</td><td>'+escapeHtml(r.asset)+'</td><td>'+escapeHtml(r.crit)+'</td><td>'+escapeHtml(r.internalIp)+'</td><td>'+escapeHtml(r.url)+'</td><td>'+escapeHtml(r.publicIp)+'</td><td>'+escapeHtml(r.location)+'</td><td>'+escapeHtml(r.hash)+'</td><td>'+escapeHtml(r.version)+'</td><td>'+escapeHtml(r.other)+'</td></tr>');
+  });
+  html.push('</table>');
+  html.push('<p>Date up to which the list has been updated: '+escapeHtml(m.periodTo)+'</p>');
+
+  /* Team */
+  html.push('<h1>Details of the Auditing Team</h1>');
+  html.push('<table><tr><th>Sr. No</th><th>Name</th><th>Designation</th><th>Email Id</th><th>Professional Qualifications / Certifications</th><th>Listed on CERT-In website</th></tr>');
+  state.team.forEach(function(r){
+    html.push('<tr><td>'+escapeHtml(r.sr)+'</td><td>'+escapeHtml(r.name)+'</td><td>'+escapeHtml(r.designation)+'</td><td>'+escapeHtml(r.email)+'</td><td>'+escapeHtml(r.qual)+'</td><td>'+escapeHtml(r.listed)+'</td></tr>');
+  });
+  html.push('</table>');
+
+  /* Timelines + methodology */
+  html.push('<h1>Audit Activities and Timelines</h1>');
+  html.push(kvTable([
+    ["Initial Assessment Started on", m.assessStart],
+    ["Initial Assessment Completed on", m.assessEnd],
+    ["First Audit Report Release Date", m.firstReportDate]
+  ]));
+  html.push(METHODOLOGY_HTML.replace(/\{\{AUDIT_TYPE\}\}/g, escapeHtml(m.typeOfAudit||"Security")));
+
+  html.push('<p>The penetration testing frameworks and guidelines used during the '+escapeHtml(m.typeOfAudit||"Security")+' Testing are as follows:</p>');
+  html.push('<table><tr><th>Sr No.</th><th>Contents</th></tr>');
+  state.frameworks.forEach(function(r,i){ html.push('<tr><td>'+(i+1)+'</td><td>'+escapeHtml(r.content)+'</td></tr>'); });
+  html.push('</table><p class="small">Table: Security Assessment Frameworks Followed</p>');
+
+  html.push('<table><tr><th>Sr No.</th><th>Contents</th></tr>');
+  state.guidelines.forEach(function(r,i){ html.push('<tr><td>'+(i+1)+'</td><td>'+escapeHtml(r.content)+'</td></tr>'); });
+  html.push('</table><p class="small">Table: Security Assessment Guidelines and Standard Followed</p>');
+
+  /* Tools */
+  html.push('<h1>Tools / Software Used</h1>');
+  html.push('<table><tr><th>Sr. No</th><th>Name of Tool / Software used</th><th>Version</th><th>Open Source / Licensed</th></tr>');
+  state.tools.forEach(function(r,i){ html.push('<tr><td>'+(i+1)+'</td><td>'+escapeHtml(r.name)+'</td><td>'+escapeHtml(r.version)+'</td><td>'+escapeHtml(r.license)+'</td></tr>'); });
+  html.push('</table>');
+
+  /* Executive summary */
+  html.push('<h1>Executive Summary</h1>');
+  html.push('<table><tr><th>Sr. No</th><th>Affected Asset</th><th>Observation / Vulnerability title</th><th>CVE / CWE</th><th>Severity</th><th>Recommendation</th><th>Reference</th><th>New or Repeat observation</th></tr>');
+  state.findings.forEach(function(f,i){
+    var sc = SEV_HEX[f.severity] || SEV_HEX.Informational;
+    html.push('<tr><td>'+(i+1)+'</td><td>'+escapeHtml(f.affectedAsset)+'</td><td>'+escapeHtml(f.title)+'</td><td>'+escapeHtml(f.cwe)+'</td><td style="background:#'+sc.bg+';color:#'+sc.fg+';font-weight:bold;">'+escapeHtml(f.severity)+'</td><td>'+escapeHtml(f.recommendation)+'</td><td>'+escapeHtml(f.reference)+'</td><td>'+escapeHtml(f.status)+'</td></tr>');
+  });
+  html.push('</table>');
+
+  /* Business risk */
+  if(m.businessRisk){
+    html.push('<h2>Business Risk:</h2>');
+    html.push('<p>'+escapeHtml(m.businessRisk).replace(/\n/g,'<br>')+'</p>');
+  }
+
+  /* Detailed observations */
+  html.push('<h1>Detailed Observations</h1>');
+  state.findings.forEach(function(f, idx){
+    var sc = SEV_HEX[f.severity] || SEV_HEX.Informational;
+    html.push('<h2>'+(idx+1)+'. '+escapeHtml(f.title||"Untitled finding")+'</h2>');
+    html.push('<div class="findingbox">');
+    html.push('<p><b>Affected Asset:</b> '+escapeHtml(f.affectedAsset)+'</p>');
+    html.push('<p><b>Observation:</b> '+escapeHtml(f.observation)+'</p>');
+    html.push('<p><b>Detailed observation:</b> '+escapeHtml(f.detailedObservation)+'</p>');
+    html.push('<p><b>Severity:</b> <span class="findbadge" style="background:#'+sc.bg+';color:#'+sc.fg+';">'+escapeHtml(f.severity)+'</span></p>');
+    html.push('<p><b>CWE:</b> '+escapeHtml(f.cwe)+'</p>');
+    html.push('<p><b>CVE/CVSS:</b> '+escapeHtml(f.cvssScore)+' ('+escapeHtml(f.cvssVector)+')</p>');
+    html.push('<p><b>Recommendation:</b> '+escapeHtml(f.recommendation)+'</p>');
+    html.push('<p><b>Reference:</b> '+escapeHtml(f.reference)+'</p>');
+    html.push('<p><b>New or Repeat observation:</b> '+escapeHtml(f.status)+'</p>');
+    html.push('<p><b>References to evidence / Proof of Concept:</b></p>');
+    if(f.pocText) html.push('<p>'+escapeHtml(f.pocText).replace(/\n/g,'<br>')+'</p>');
+    f.images.forEach(function(img){ html.push('<img src="'+img.data+'">'); });
+    html.push('</div>');
+  });
+
+  /* Appendices */
+  html.push('<h1>Appendices</h1>');
+  html.push('<table><tr><th style="width:20%">Tool / Term</th><th>Description</th></tr>');
+  var seen = {};
+  state.tools.forEach(function(t){
+    var key = (t.name||"").trim().toLowerCase();
+    if(!key || seen[key]) return;
+    seen[key] = true;
+    var desc = TOOL_LIBRARY[key] || "Add a short description of this tool.";
+    html.push('<tr><td><b>'+escapeHtml(t.name)+'</b></td><td>'+escapeHtml(desc)+'</td></tr>');
+  });
+  html.push('<tr><td><b>CWE</b></td><td>'+escapeHtml(TOOL_LIBRARY["cwe"])+'</td></tr>');
+  html.push('</table>');
+
+  html.push('</body></html>');
+  return html.join("\n");
+}
+
+function kvTable(pairs){
+  var out = ['<table>'];
+  pairs.forEach(function(p){
+    out.push('<tr><td class="labelcell">'+escapeHtml(p[0])+'</td><td>'+escapeHtml(p[1]||"")+'</td></tr>');
+  });
+  out.push('</table>');
+  return out.join("");
+}
+
+function shortName(full){
+  if(!full) return "Client";
+  var first = full.split(/\s+/)[0];
+  return first.length >= 3 ? first : full;
+}
+
+function doExportDoc(){
+  try{
+    var html = buildWordDoc();
+    var blob = new Blob(['\ufeff', html], {type:"application/msword"});
+    var a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    var fname = (state.meta.documentId || state.title || "CertIn-Report").replace(/[^a-z0-9\-_ ]/gi,"_");
+    a.download = fname + ".doc";
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    toast("Report downloaded — open it in Word");
+  }catch(err){
+    console.error(err);
+    toast("Export failed — check console");
+  }
+}
+document.getElementById("btnExportDoc").onclick = doExportDoc;
+document.getElementById("btnExportDoc2").onclick = doExportDoc;
+
+/* ============================= go ============================= */
+
+init();
+
+})();
+</script>
+</body>
+</html>
