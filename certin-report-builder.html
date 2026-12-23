@@ -1660,7 +1660,7 @@ function aiSystemPrompt(extra){
     "  AT is P only if the attack depends on conditions the attacker does not control, such as a race condition or an on-path position. UI is P when the victim only has to use the system normally (e.g. stored XSS), and A when the victim must take a specific, deliberate step (e.g. reflected XSS, importing a file).",
     "  VC/VI/VA are the impact on the vulnerable system itself. SC/SI/SA are the impact on other systems, e.g. the victim's browser in XSS or internal hosts reached through SSRF; use N when no other system is affected.",
     "- recommendation: one paragraph starting \"It is recommended to\" with concrete, actionable fixes.",
-    "- reference: one or two authoritative URLs (OWASP, MITRE CWE, vendor advisory) separated by a newline, or \"N/A\".",
+    "- reference: exactly ONE short URL, nothing else. Prefer the MITRE CWE page for the chosen CWE, e.g. https://cwe.mitre.org/data/definitions/1392.html. Use \"N/A\" if none fits.",
     "- Use formal Indian/British English spelling. Do not mention AI.",
     extra ? "Additional instructions from the tester: " + extra : ""
   ].join("\n");
@@ -1681,7 +1681,11 @@ function applyAiResult(f, r){
   ["title","observation","detailedObservation","recommendation"].forEach(function(k){ if(typeof r[k]==="string" && r[k].trim()) f[k] = r[k].trim(); });
   if(typeof r.affectedAsset==="string" && r.affectedAsset.trim()) f.affectedAsset = r.affectedAsset.trim();
   if(typeof r.cwe==="string" && /CWE-\d+/i.test(r.cwe)) f.cwe = r.cwe.match(/CWE-\d+/i)[0].toUpperCase();
-  if(typeof r.reference==="string" && r.reference.trim()) f.reference = r.reference.trim();
+  if(typeof r.reference==="string" && r.reference.trim()){
+    // keep a single short reference: the first URL, or else the first line
+    var ref = r.reference.trim(), url = ref.match(/https?:\/\/[^\s,;)\]]+/);
+    f.reference = url ? url[0].replace(/[.]+$/,"") : ref.split(/\r?\n/)[0].trim();
+  }
   var given = {};
   Object.keys(CVSS_METRICS).forEach(function(k){
     var v = String((r.cvss && r.cvss[k]) || "").toUpperCase().charAt(0);
