@@ -239,6 +239,7 @@
       <li class="navitem" data-tab="scope">Scope &amp; Team</li>
       <li class="navitem" data-tab="methodology">Methodology &amp; Tools</li>
       <li class="navitem" data-tab="findings">Findings <span class="count" id="findingCount">0</span></li>
+      <li class="navitem" data-tab="risk">Business Risk Summary</li>
       <li class="navitem" data-tab="export">Preview &amp; Export</li>
     </ul>
     <div class="sidebar-foot">
@@ -326,13 +327,6 @@
             <tbody></tbody>
           </table>
           <button class="btn btn-sm add-row-btn" id="addDistRow">+ Add recipient</button>
-        </div>
-
-        <div class="card">
-          <h2>Business Risk Summary</h2>
-          <div class="field"><label>Overall business risk paragraph (appears before Detailed Observations)</label>
-            <textarea id="m_businessRisk" style="min-height:100px" placeholder="Summarize the overall business risk posed by the findings in this engagement..."></textarea>
-          </div>
         </div>
       </div>
 
@@ -430,6 +424,33 @@
         </div>
       </div>
 
+      <!-- ===== BUSINESS RISK TAB ===== -->
+      <div class="panel" data-panel="risk">
+        <div class="panel-head">
+          <h1>Business Risk Summary</h1>
+          <p>One short paragraph for management that sums up all the findings in plain language. Do this last, once every finding is entered. It appears in the report just before Detailed Observations.</p>
+        </div>
+
+        <div class="card ai-card">
+          <h2>✨ Generate from all findings <span class="hint" id="riskAiHint"></span>
+            <button class="btn btn-sm" id="btnRiskSettings" style="margin-left:auto">⚙ Settings</button></h2>
+          <div class="stat-row" id="riskStats" style="margin:0 0 12px"></div>
+          <div style="display:flex; gap:8px;">
+            <button class="btn btn-teal" id="btnGenerateRisk">✨ Generate summary</button>
+            <button class="btn btn-sm" id="btnUndoRisk">↶ Undo</button>
+          </div>
+          <div class="ai-status" id="riskStatus"></div>
+          <small class="field-note">Sent to your AI provider: the type of audit, each finding's title, severity, CWE and short observation, and your extra writing instructions. Web addresses, IP addresses, emails, the affected host and the client's full name are masked first. PoC notes and screenshots are never sent. Any other sensitive text you typed in a title or observation, such as a password, is sent as it is.</small>
+        </div>
+
+        <div class="card">
+          <h2>Summary paragraph</h2>
+          <div class="field">
+            <textarea id="m_businessRisk" aria-label="Business risk summary" style="min-height:190px" placeholder="Generate it above, or write it yourself..."></textarea>
+          </div>
+        </div>
+      </div>
+
       <!-- ===== EXPORT TAB ===== -->
       <div class="panel" data-panel="export">
         <div class="panel-head">
@@ -450,6 +471,12 @@
         <div class="card">
           <h2>Executive Summary Preview</h2>
           <div class="exec-preview"><table id="execPreviewTable"></table></div>
+        </div>
+
+        <div class="card">
+          <h2>Business Risk Summary</h2>
+          <div id="riskPreview" style="white-space:pre-wrap; line-height:1.55;"></div>
+          <div class="ai-status err" id="riskPreviewNote"></div>
         </div>
 
         <div class="card export-grid">
@@ -477,7 +504,7 @@
 <div class="modal-back" id="aiModal">
   <div class="modal">
     <h1>AI settings</h1>
-    <p class="sub">Used by "Generate with AI" on each finding. Your key is stored only in this browser, is sent only to the provider below, and is never included in exported JSON or reports.</p>
+    <p class="sub">Used by "Generate with AI" on each finding and by the Business Risk Summary. Your key is stored only in this browser, is sent only to the provider below, and is never included in exported JSON or reports.</p>
     <div class="field"><label>Provider</label><select id="ai_provider"></select></div>
     <div class="field"><label>API base URL</label><input id="ai_baseUrl" spellcheck="false"><small class="field-note" id="ai_note"></small></div>
     <div class="row">
@@ -829,6 +856,7 @@ function renderAll(){
   renderTools();
   renderFindingsList();
   renderFindingEditor();
+  renderRisk();
   renderExport();
 }
 
@@ -1402,17 +1430,30 @@ function roundUp1(x){
 
 /* ============================= export tab (preview) ============================= */
 
-function renderExport(){
-  var stats = document.getElementById("severityStats");
-  stats.innerHTML = "";
+function severityCounts(){
   var counts = {Critical:0,High:0,Medium:0,Low:0,Informational:0};
   state.findings.forEach(function(f){ counts[f.severity] = (counts[f.severity]||0)+1; });
+  return counts;
+}
+
+function renderSeverityStats(id){
+  var stats = document.getElementById(id), counts = severityCounts();
+  stats.innerHTML = "";
   SEVERITIES.forEach(function(s){
     var chip = document.createElement("div");
     chip.className = "stat-chip " + SEV_CLASS[s];
     chip.textContent = s + ": " + counts[s];
     stats.appendChild(chip);
   });
+}
+
+function renderExport(){
+  renderSeverityStats("severityStats");
+  var risk = (state.meta.businessRisk || "").trim();
+  document.getElementById("riskPreview").textContent = risk;
+  document.getElementById("riskPreviewNote").textContent =
+    !risk ? "Not written yet. Generate it in the Business Risk Summary section once all findings are entered."
+    : riskIsStale() ? RISK_STALE_TEXT : "";
 
   var table = document.getElementById("execPreviewTable");
   var thead = "<thead><tr><th>Sr.</th><th>Affected Asset</th><th>Observation / Title</th><th>CVE / CWE</th><th>Severity</th><th>Recommendation</th><th>Ref.</th><th>New/Repeat</th></tr></thead>";
@@ -1435,6 +1476,7 @@ document.getElementById("navlist").addEventListener("click", function(ev){
   activeTab = item.getAttribute("data-tab");
   document.querySelectorAll(".navitem").forEach(function(n){ n.classList.toggle("active", n===item); });
   document.querySelectorAll(".panel").forEach(function(p){ p.classList.toggle("active", p.getAttribute("data-panel")===activeTab); });
+  if(activeTab === "risk") renderRisk();
   if(activeTab === "export") renderExport();
 });
 
@@ -1599,6 +1641,7 @@ document.getElementById("ai_save").onclick = function(){
   document.getElementById("aiModal").classList.remove("show");
   toast("AI settings saved");
   if(activeTab === "findings") renderFindingEditor();
+  renderRisk();
 };
 document.getElementById("ai_test").onclick = function(){
   var st = document.getElementById("ai_testStatus");
@@ -1752,6 +1795,144 @@ function mkAiCard(f){
   card.appendChild(status);
   return card;
 }
+
+/* ---- business risk summary, written from all findings ---- */
+
+var RISK_STALE_TEXT = "Findings have changed since this summary was generated. Generate it again, or check that it still fits.";
+var riskUndo = null;    // {reportId, text, basis} from before the last generation
+var riskBusy = false;
+
+/* Hides what identifies the client or its systems. The summary does not need it. */
+function maskIdentifiers(text, f){
+  var out = text || "";
+  function hide(value, label){
+    value = (value || "").trim();
+    if(value.length > 2) out = out.replace(new RegExp(value.replace(/[.*+?^${}()|[\]\\]/g,"\\$&"), "gi"), label);
+  }
+  out = out.replace(/\b[a-z][a-z0-9+.\-]*:\/\/[^\s"'<>)\]]+/gi, "[asset]")
+           .replace(/[^\s@"'<>(]+@[^\s@"'<>)]+\.[a-z]{2,}/gi, "[email]")
+           .replace(/\b\d{1,3}(\.\d{1,3}){3}(:\d+)?(\/\d{1,2})?/g, "[asset]");
+  (f.affectedAsset || "").split(/[\s,;]+/).concat(f.affectedAsset || "").forEach(function(a){
+    var host = a.replace(/^[a-z][a-z0-9+.\-]*:\/\//i, "").split(/[\/:?#]/)[0];
+    if(/[.\d]/.test(a)) hide(a, "[asset]");
+    if(host.indexOf(".") > 0) hide(host, "[asset]");
+  });
+  hide(state.meta.clientCompanyName, "the organisation");
+  return out;
+}
+
+/* Everything about the findings that is sent to the provider. */
+function riskPromptInput(){
+  var counts = severityCounts();
+  var lines = [
+    "Type of audit: " + (state.meta.typeOfAudit || "Web Application Security"),
+    "Total findings: " + state.findings.length + " (" + SEVERITIES.filter(function(s){ return counts[s]; }).map(function(s){ return counts[s] + " " + s; }).join(", ") + ")",
+    "Findings, most severe first:"
+  ];
+  state.findings.forEach(function(f, i){
+    var text = (f.observation || "").trim() || truncate((f.detailedObservation || "").trim(), 400);
+    lines.push((i+1) + ". [" + f.severity + "] " + maskIdentifiers(f.title, f).trim() + (f.cwe ? " (" + f.cwe + ")" : "") + ": " + maskIdentifiers(text, f).replace(/\s+/g, " "));
+  });
+  return lines.join("\n");
+}
+
+/* Short fingerprint of the findings, to notice when they change after the summary was generated. */
+function riskBasis(){
+  var h = 5381;
+  state.findings.map(function(f){ return [f.severity, f.title, f.cwe, f.observation, f.observation ? "" : f.detailedObservation].join("|"); })
+    .sort().join("\n").split("").forEach(function(c){ h = ((h * 33) ^ c.charCodeAt(0)) >>> 0; });
+  return state.findings.length + "-" + h.toString(36);
+}
+function riskIsStale(){
+  return !!((state.meta.businessRisk || "").trim() && state.businessRiskBasis && state.businessRiskBasis !== riskBasis());
+}
+
+function riskSystemPrompt(extra){
+  return [
+    "You write the Business Risk section of a CERT-In VAPT audit report. The readers are senior management with no technical background.",
+    "You get the list of all findings from the audit. Summarise the overall business risk they pose together.",
+    "Reply with ONLY the paragraph: plain text, no heading, no markdown, no bullet points, no quotation marks around it.",
+    "Rules:",
+    "- Exactly one paragraph of 80 to 130 words, in four to six sentences.",
+    "- Start with the overall risk position and the number of findings by severity, using the counts given. Leave out severities with no findings.",
+    "- Then explain in plain business terms what could happen if the issues are not fixed, such as data exposure, unauthorised access, financial loss, service disruption, reputational damage or regulatory consequences. Include only the consequences that the findings support, and give the most severe findings the most weight.",
+    "- Group related findings into themes. Do not go through them one by one.",
+    "- End with what management should prioritise.",
+    "- Avoid technical jargon, vulnerability names, CWE or CVSS references, URLs and tool names. Say \"attackers could read customer records\", not \"SQL injection\".",
+    "- Do not overstate. Describe impact as potential (\"could\", \"may\"), do not claim that a breach has happened, and do not invent facts, figures, laws or client details. If there are only Low or Informational findings, say that the risk is limited.",
+    "- Refer to the client as \"the organisation\". Never write the placeholders [asset] or [email].",
+    "- Use formal Indian/British English spelling. Do not mention AI.",
+    extra ? "Additional instructions from the tester (they may be about individual findings; apply only what fits this paragraph): " + extra : ""
+  ].join("\n");
+}
+
+/* Models sometimes add a heading, markdown or line breaks. The report needs one plain paragraph. */
+function cleanRiskText(txt){
+  var t = txt.replace(/<think>[\s\S]*?<\/think>/gi, "").replace(/```\w*/g, "").replace(/^\s*#+.*$/gm, "")
+    .replace(/\*\*|__/g, "").replace(/\s+/g, " ").trim()
+    .replace(/^(overall )?business risk( summary)?\s*:\s*/i, "").replace(/^["“]([\s\S]*)["”]$/, "$1").trim();
+  if(!t) throw new Error("The model returned an empty summary. Try again.");
+  return t;
+}
+
+/* Findings that are still missing a title or an observation. */
+function unfinishedFindings(){
+  return state.findings.map(function(f, i){
+    var missing = [];
+    if(!(f.title || "").trim()) missing.push("title");
+    if(!(f.observation || "").trim() && !(f.detailedObservation || "").trim()) missing.push("observation");
+    return missing.length ? "#" + (i+1) + " (" + missing.join(" and ") + ")" : null;
+  }).filter(Boolean);
+}
+
+function setRiskStatus(text, isError){
+  var st = document.getElementById("riskStatus");
+  st.className = "ai-status" + (isError ? " err" : ""); st.textContent = text;
+}
+
+function renderRisk(){
+  var s = loadAiSettings(), ready = aiConfigured(), open = unfinishedFindings();
+  renderSeverityStats("riskStats");
+  document.getElementById("m_businessRisk").value = state.meta.businessRisk || "";
+  document.getElementById("riskAiHint").textContent = ready ? ((AI_PROVIDERS[s.provider]||{}).label + " · " + s.model) : "not set up yet";
+  document.getElementById("btnUndoRisk").style.display = riskUndo && riskUndo.reportId === reportId ? "" : "none";
+  var btn = document.getElementById("btnGenerateRisk");
+  btn.disabled = riskBusy || !state.findings.length || open.length > 0;
+  btn.textContent = riskBusy ? "Generating…" : (state.meta.businessRisk || "").trim() ? "✨ Generate again" : "✨ Generate summary";
+  if(riskBusy) return;
+  if(!state.findings.length) setRiskStatus("Add your findings first. The summary is written from them.");
+  else if(open.length) setRiskStatus("Finish or delete these findings first: " + open.join(", ") + ".", true);
+  else if(!ready) setRiskStatus("Click ⚙ Settings to add your API key first.");
+  else if(riskIsStale()) setRiskStatus(RISK_STALE_TEXT, true);
+  else setRiskStatus("All " + state.findings.length + " finding(s) are ready to summarise.");
+}
+
+document.getElementById("btnRiskSettings").onclick = openAiSettings;
+document.getElementById("btnUndoRisk").onclick = function(){
+  state.meta.businessRisk = riskUndo.text;
+  state.businessRiskBasis = riskUndo.basis;
+  riskUndo = null;
+  renderRisk(); renderExport(); scheduleSave();
+};
+document.getElementById("btnGenerateRisk").onclick = function(){
+  if(!aiConfigured()){ openAiSettings(); return; }
+  var s = loadAiSettings(), forReport = reportId, basis = riskBasis(), error = "";
+  riskBusy = true; renderRisk();
+  setRiskStatus("Asking " + (AI_PROVIDERS[s.provider]||{}).label + " (" + s.model + ")…");
+  callLLM(s, riskSystemPrompt(s.extra), riskPromptInput()).then(function(txt){
+    var text = cleanRiskText(txt);
+    if(reportId !== forReport){ toast("You switched reports, so the summary was not saved. Generate it again in that report."); return; }
+    riskUndo = {reportId:reportId, text:state.meta.businessRisk || "", basis:state.businessRiskBasis};
+    state.meta.businessRisk = text;
+    state.businessRiskBasis = basis;
+    scheduleSave();
+    toast("Business risk summary written. Review it before you export.");
+  }).catch(function(err){ error = err.message; }).then(function(){
+    riskBusy = false;
+    renderRisk(); renderExport();
+    if(error && reportId === forReport) setRiskStatus(error, true);
+  });
+};
 
 /* ============================= toast ============================= */
 
