@@ -153,6 +153,9 @@
   .empty-state{padding:40px 20px; text-align:center; color:var(--text-faint); font-size:13px;}
 
   .cvss-grid{display:grid; grid-template-columns:repeat(4,1fr); gap:10px 14px; margin-top:4px;}
+  .cvss-group{font-size:11px; font-weight:700; color:var(--text-muted); margin:12px 0 2px;}
+  .cvss-note{font-size:12px; line-height:1.5; color:var(--text-muted); margin:10px 0 16px; display:flex; align-items:center; gap:10px; flex-wrap:wrap;}
+  .cvss-note span{flex:1; min-width:240px;}
   .cvss-score-box{
     display:flex; align-items:center; gap:14px; padding:12px 16px; border-radius:6px; margin-top:14px;
     background:var(--surface-2); border:1px solid var(--border);
@@ -562,16 +565,21 @@ var TOOL_LIBRARY = {
   "cwe":"Common Weakness Enumeration is a community-developed list of common software and hardware weaknesses."
 };
 
+var CVSS_HLN = [["H","High"],["L","Low"],["N","None"]];
 var CVSS_METRICS = {
-  AV:{label:"Attack Vector", options:[["N","Network"],["A","Adjacent"],["L","Local"],["P","Physical"]]},
-  AC:{label:"Attack Complexity", options:[["L","Low"],["H","High"]]},
-  PR:{label:"Privileges Required", options:[["N","None"],["L","Low"],["H","High"]]},
-  UI:{label:"User Interaction", options:[["N","None"],["R","Required"]]},
-  S:{label:"Scope", options:[["U","Unchanged"],["C","Changed"]]},
-  C:{label:"Confidentiality", options:[["N","None"],["L","Low"],["H","High"]]},
-  I:{label:"Integrity", options:[["N","None"],["L","Low"],["H","High"]]},
-  A:{label:"Availability", options:[["N","None"],["L","Low"],["H","High"]]}
+  AV:{label:"Attack Vector", group:"Exploitability", options:[["N","Network"],["A","Adjacent"],["L","Local"],["P","Physical"]]},
+  AC:{label:"Attack Complexity", group:"Exploitability", options:[["L","Low"],["H","High"]]},
+  AT:{label:"Attack Requirements", group:"Exploitability", options:[["N","None"],["P","Present"]]},
+  PR:{label:"Privileges Required", group:"Exploitability", options:[["N","None"],["L","Low"],["H","High"]]},
+  UI:{label:"User Interaction", group:"Exploitability", options:[["N","None"],["P","Passive"],["A","Active"]]},
+  VC:{label:"Confidentiality", group:"Vulnerable system impact (the tested asset itself)", options:CVSS_HLN},
+  VI:{label:"Integrity", group:"Vulnerable system impact (the tested asset itself)", options:CVSS_HLN},
+  VA:{label:"Availability", group:"Vulnerable system impact (the tested asset itself)", options:CVSS_HLN},
+  SC:{label:"Confidentiality", group:"Subsequent system impact (other systems, e.g. the victim's browser)", options:CVSS_HLN},
+  SI:{label:"Integrity", group:"Subsequent system impact (other systems, e.g. the victim's browser)", options:CVSS_HLN},
+  SA:{label:"Availability", group:"Subsequent system impact (other systems, e.g. the victim's browser)", options:CVSS_HLN}
 };
+var CVSS_DEFAULTS = {AV:"N",AC:"L",AT:"N",PR:"N",UI:"N",VC:"L",VI:"L",VA:"N",SC:"N",SI:"N",SA:"N"};
 
 var METHODOLOGY_HTML =
 '<p>Following approach is followed while performing {{AUDIT_TYPE}} assessments:</p>' +
@@ -603,7 +611,7 @@ function newFinding(){
     id:"f"+Date.now()+Math.random().toString(36).slice(2,7),
     title:"", affectedAsset:"", observation:"", detailedObservation:"",
     severity:"Medium", cwe:"", cvssScore:"", cvssVector:"",
-    cvssMetrics:{AV:"N",AC:"L",PR:"N",UI:"N",S:"U",C:"L",I:"L",A:"N"},
+    cvssMetrics:Object.assign({}, CVSS_DEFAULTS),
     useCalculator:true,
     recommendation:"", reference:"N/A", status:"New", pocText:"", images:[]
   };
@@ -1051,12 +1059,13 @@ function renderFindingEditor(){
 
   /* severity + cwe */
   var row2 = document.createElement("div"); row2.className="row";
-  row2.appendChild(mkSelectField("Severity", f, "severity", SEVERITIES, function(){renderFindingsList(); renderExport();}));
+  var sevField = mkSelectField("Severity", f, "severity", SEVERITIES, function(){renderFindingsList(); renderExport();});
+  row2.appendChild(sevField);
   row2.appendChild(mkField("CWE", f, "cwe", "CWE-614"));
   card.appendChild(row2);
 
   /* CVSS */
-  var cvssHead = document.createElement("h2"); cvssHead.textContent = "CVSS v3.1";
+  var cvssHead = document.createElement("h2"); cvssHead.textContent = isCvss3(f) ? "CVSS v3.1 (earlier score)" : "CVSS v4.0";
   var toggleWrap = document.createElement("span"); toggleWrap.className="hint";
   var toggleLbl = document.createElement("label"); toggleLbl.style.cssText="display:inline-flex;align-items:center;gap:5px;font-weight:400;text-transform:none;cursor:pointer;";
   var toggleCb = document.createElement("input"); toggleCb.type="checkbox"; toggleCb.style.width="auto"; toggleCb.checked = f.useCalculator !== false;
@@ -1065,10 +1074,16 @@ function renderFindingEditor(){
   toggleWrap.appendChild(toggleLbl); cvssHead.appendChild(toggleWrap);
   card.appendChild(cvssHead);
 
-  if(f.useCalculator !== false){
-    var grid = document.createElement("div"); grid.className = "cvss-grid";
+  if(f.useCalculator !== false && !isCvss3(f)){
+    ensureCvss4Metrics(f);
+    var grid = null, group = "";
     Object.keys(CVSS_METRICS).forEach(function(key){
       var m = CVSS_METRICS[key];
+      if(m.group !== group){
+        group = m.group;
+        var gh = document.createElement("div"); gh.className = "cvss-group"; gh.textContent = group; card.appendChild(gh);
+        grid = document.createElement("div"); grid.className = "cvss-grid"; card.appendChild(grid);
+      }
       var field = document.createElement("div"); field.className="field"; field.style.marginBottom="4px";
       var lbl = document.createElement("label"); lbl.textContent = m.label + " (" + key + ")"; field.appendChild(lbl);
       var sel = document.createElement("select");
@@ -1077,13 +1092,14 @@ function renderFindingEditor(){
         if(f.cvssMetrics[key] === opt[0]) o.selected = true;
         sel.appendChild(o);
       });
-      sel.onchange = function(){ f.cvssMetrics[key] = sel.value; recomputeCvss(f); refreshCvssBox(); scheduleSave(); };
+      sel.onchange = function(){ f.cvssMetrics[key] = sel.value; recomputeCvss(f); refreshCvssBox(); showSeverity(); renderFindingsList(); renderExport(); scheduleSave(); };
       field.appendChild(sel);
       grid.appendChild(field);
     });
-    card.appendChild(grid);
     recomputeCvss(f);
+    showSeverity();
   }
+  function showSeverity(){ sevField.querySelector("select").value = f.severity; }
 
   var box = document.createElement("div"); box.id = "cvssBox_"+f.id; box.className = "cvss-score-box";
   card.appendChild(box);
@@ -1099,10 +1115,23 @@ function renderFindingEditor(){
   }
   refreshCvssBox();
 
+  function addCvssNote(text, btnText, fn){
+    var note = document.createElement("div"); note.className = "cvss-note";
+    var span = document.createElement("span"); span.textContent = text; note.appendChild(span);
+    var b = document.createElement("button"); b.className = "btn btn-sm"; b.textContent = btnText;
+    b.onclick = function(){ fn(f); renderFindingsList(); renderFindingEditor(); renderExport(); scheduleSave(); };
+    note.appendChild(b); card.appendChild(note);
+  }
+  if(isCvss3(f)){
+    addCvssNote("This finding was scored with CVSS v3.1, and its score is kept as it was. Rescoring fills in what v3.1 can tell us; then check AT, UI and the subsequent system impact yourself, because v3.1 has no exact match for them.", "Rescore with CVSS v4.0", rescoreAsCvss4);
+  } else if(f.cvss31){
+    addCvssNote("Earlier CVSS v3.1 score: " + (f.cvss31.cvssScore || "—") + " " + f.cvss31.severity + " (" + f.cvss31.cvssVector + ")", "Restore v3.1 score", restoreCvss3);
+  }
+
   if(f.useCalculator === false){
     var manRow = document.createElement("div"); manRow.className="row"; manRow.style.marginTop="10px";
     manRow.appendChild(mkField("CVSS Score", f, "cvssScore", "5.3", function(){refreshCvssBox();}));
-    manRow.appendChild(mkField("CVSS Vector", f, "cvssVector", "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:L/I:N/A:N", function(){refreshCvssBox();}));
+    manRow.appendChild(mkField("CVSS Vector", f, "cvssVector", "CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:L/VI:N/VA:N/SC:N/SI:N/SA:N", function(){refreshCvssBox();}));
     card.appendChild(manRow);
   }
 
@@ -1202,40 +1231,143 @@ function renderThumbs(f, container){
   });
 }
 
-/* ---- CVSS 3.1 base score calculation ---- */
+/* ---- CVSS 4.0 base score calculation ---- */
+
+/* The scoring method and the lookup values come from the FIRST.org reference calculator
+   (github.com/FIRSTdotorg/cvss-v4-calculator), reduced to base metrics.
+   Copyright (c) 2023 FIRST.ORG, Inc., Red Hat, and contributors. SPDX-License-Identifier: BSD-2-Clause
+
+   Redistribution and use in source and binary forms, with or without modification, are permitted
+   provided that the following conditions are met:
+   1. Redistributions of source code must retain the above copyright notice, this list of conditions
+      and the following disclaimer.
+   2. Redistributions in binary form must reproduce the above copyright notice, this list of conditions
+      and the following disclaimer in the documentation and/or other materials provided with the distribution.
+   THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND ANY EXPRESS OR IMPLIED
+   WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A
+   PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE FOR
+   ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED
+   TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION)
+   HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING
+   NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE
+   POSSIBILITY OF SUCH DAMAGE. */
+
+/* Keys are the six equivalence classes EQ1..EQ6. EQ5 (exploit maturity) is always 0 for a base score. */
+var CVSS4_LOOKUP = {
+  "000100":10, "000101":9.6, "001100":9.3, "001101":9.2, "002101":7.9, "000200":9.3, "000201":9, "001200":8.8, "001201":8, "002201":6.9,
+  "010100":9.5, "010101":9.1, "011100":9.2, "011101":8.2, "012101":7.1, "010200":9.2, "010201":8.1, "011200":8.4, "011201":7, "012201":6.3,
+  "100100":9.4, "100101":8.9, "101100":8.6, "101101":7.6, "102101":6.5, "100200":8.7, "100201":7.5, "101200":7.2, "101201":5.7, "102201":5.3,
+  "110100":9, "110101":7.7, "111100":7.4, "111101":5.9, "112101":5.8, "110200":7.7, "110201":6.6, "111200":6.1, "111201":5.2, "112201":2.3,
+  "200100":8.6, "200101":7.4, "201100":7.2, "201101":5.7, "202101":4.7, "200200":7, "200201":5.4, "201200":5.3, "201201":3.6, "202201":2.4,
+  "210100":7.3, "210101":5.5, "211100":6.1, "211101":5.1, "212101":2.4, "210200":5.4, "210201":4.3, "211200":4.6, "211201":1.8, "212201":1
+};
+/* Steps of 0.1, as in the FIRST calculator. Whole numbers would round ties such as 4.95 differently from it. */
+var CVSS4_LEVELS = {
+  AV:{N:0,A:0.1,L:0.2,P:0.3}, PR:{N:0,L:0.1,H:0.2}, UI:{N:0,P:0.1,A:0.2},
+  AC:{L:0,H:0.1}, AT:{N:0,P:0.1},
+  VC:{H:0,L:0.1,N:0.2}, VI:{H:0,L:0.1,N:0.2}, VA:{H:0,L:0.1,N:0.2},
+  SC:{H:0.1,L:0.2,N:0.3}, SI:{H:0.1,L:0.2,N:0.3}, SA:{H:0.1,L:0.2,N:0.3}
+};
+/* Highest-severity vectors of each class, and how many steps deep each class is. */
+var CVSS4_MAX = {
+  eq1:[["AV:N/PR:N/UI:N"], ["AV:A/PR:N/UI:N","AV:N/PR:L/UI:N","AV:N/PR:N/UI:P"], ["AV:P/PR:N/UI:N","AV:A/PR:L/UI:P"]],
+  eq2:[["AC:L/AT:N"], ["AC:H/AT:N","AC:L/AT:P"]],
+  eq3:[["VC:H/VI:H/VA:H"], ["VC:L/VI:H/VA:H","VC:H/VI:L/VA:H"], ["VC:L/VI:L/VA:L"]],
+  eq4:[null, ["SC:H/SI:H/SA:H"], ["SC:L/SI:L/SA:L"]]
+};
+var CVSS4_DEPTH = {eq1:[1,4,5], eq2:[1,2], eq3:[7,8,10], eq4:[6,5,4]};
+
+function cvss4BaseScore(m){
+  if(["VC","VI","VA","SC","SI","SA"].every(function(k){ return m[k] === "N"; })) return 0;
+
+  var easy = (m.AV==="N") + (m.PR==="N") + (m.UI==="N");
+  var eq1 = easy === 3 ? 0 : (easy > 0 && m.AV !== "P") ? 1 : 2;
+  var eq2 = (m.AC==="L" && m.AT==="N") ? 0 : 1;
+  var vHigh = m.VC==="H" || m.VI==="H" || m.VA==="H";
+  var eq3 = (m.VC==="H" && m.VI==="H") ? 0 : vHigh ? 1 : 2;
+  var eq4 = (m.SC==="H" || m.SI==="H" || m.SA==="H") ? 1 : 2;
+  var eq6 = vHigh ? 0 : 1;
+
+  function look(a,b,c,d,e){ return CVSS4_LOOKUP[""+a+b+c+d+"0"+e]; }
+  // Steps between this vector and the first highest-severity vector that is at least as severe in every metric.
+  function distance(maxes){
+    for(var i=0;i<maxes.length;i++){
+      var total = 0, ok = true;
+      maxes[i].split("/").forEach(function(part){
+        var kv = part.split(":"), d = CVSS4_LEVELS[kv[0]][m[kv[0]]] - CVSS4_LEVELS[kv[0]][kv[1]];
+        if(d < 0) ok = false;
+        total += d;
+      });
+      if(ok) return total;
+    }
+    return 0;
+  }
+
+  var value = look(eq1,eq2,eq3,eq4,eq6);
+  var next3 = eq3 === 0 ? Math.max(look(eq1,eq2,0,eq4,1), look(eq1,eq2,1,eq4,0))
+            : eq3 === 1 ? look(eq1,eq2,1,eq4,1) : undefined;
+  var parts = [
+    [look(eq1+1,eq2,eq3,eq4,eq6), "eq1", eq1],
+    [look(eq1,eq2+1,eq3,eq4,eq6), "eq2", eq2],
+    [next3, "eq3", eq3],
+    [look(eq1,eq2,eq3,eq4+1,eq6), "eq4", eq4]
+  ];
+  var sum = 0, count = 1; // EQ5 always has a lower class, and adds a distance of 0
+  parts.forEach(function(p){
+    if(p[0] === undefined) return;
+    count++;
+    sum += (value - p[0]) * (distance(CVSS4_MAX[p[1]][p[2]]) / (CVSS4_DEPTH[p[1]][p[2]] * 0.1));
+  });
+  value = Math.min(10, Math.max(0, value - sum/count));
+  return Math.round(value * 10) / 10;
+}
 
 function recomputeCvss(f){
   var m = f.cvssMetrics;
-  var W = {
-    AV:{N:0.85,A:0.62,L:0.55,P:0.20},
-    AC:{L:0.77,H:0.44},
-    UI:{N:0.85,R:0.62},
-    PR_U:{N:0.85,L:0.62,H:0.27},
-    PR_C:{N:0.85,L:0.68,H:0.50},
-    CIA:{N:0,L:0.22,H:0.56}
-  };
-  var av = W.AV[m.AV], ac = W.AC[m.AC], ui = W.UI[m.UI];
-  var pr = (m.S === "C") ? W.PR_C[m.PR] : W.PR_U[m.PR];
-  var c = W.CIA[m.C], i = W.CIA[m.I], a = W.CIA[m.A];
-
-  var iscBase = 1 - ((1-c)*(1-i)*(1-a));
-  var impact, exploitability = 8.22*av*ac*pr*ui;
-  var score;
-
-  if(m.S === "C"){
-    impact = 7.52*(iscBase-0.029) - 3.25*Math.pow(iscBase-0.02, 15);
-    score = impact <= 0 ? 0 : roundUp1(Math.min(1.08*(impact+exploitability), 10));
-  } else {
-    impact = 6.42*iscBase;
-    score = impact <= 0 ? 0 : roundUp1(Math.min(impact+exploitability, 10));
-  }
-
-  var vector = "CVSS:3.1/AV:"+m.AV+"/AC:"+m.AC+"/PR:"+m.PR+"/UI:"+m.UI+"/S:"+m.S+"/C:"+m.C+"/I:"+m.I+"/A:"+m.A;
+  var score = cvss4BaseScore(m);
   f.cvssScore = score.toFixed(1);
-  f.cvssVector = vector;
+  f.cvssVector = "CVSS:4.0/" + Object.keys(CVSS_METRICS).map(function(k){ return k+":"+m[k]; }).join("/");
+  f.severity = score === 0 ? "Informational" : score < 4 ? "Low" : score < 7 ? "Medium" : score < 9 ? "High" : "Critical";
+}
 
-  var band = score === 0 ? "Informational" : score < 4 ? "Low" : score < 7 ? "Medium" : score < 9 ? "High" : "Critical";
-  f.severity = band;
+/* ---- findings scored with CVSS 3.x before the move to 4.0 ---- */
+
+function isCvss3(f){ return /^\s*CVSS:3|\/S:[UC](\/|\s*$)/i.test(f.cvssVector || ""); }
+
+/* Makes sure f.cvssMetrics holds v4.0 metrics. What v3.x cannot express gets a starting value to review:
+   AT = None, UI Required = Passive, and Scope Changed copies C/I/A to the subsequent system. */
+function ensureCvss4Metrics(f){
+  var old = f.cvssMetrics || {};
+  if(old.VC) return;
+  var m = Object.assign({}, CVSS_DEFAULTS);
+  ["AV","AC","PR"].forEach(function(k){ if(old[k]) m[k] = old[k]; });
+  if(old.UI === "R") m.UI = "P";
+  ["C","I","A"].forEach(function(k){
+    if(!old[k]) return;
+    m["V"+k] = old[k];
+    if(old.S === "C") m["S"+k] = old[k];
+  });
+  f.cvssMetrics = m;
+}
+
+function keepCvss3(f){
+  f.cvss31 = {cvssScore:f.cvssScore, cvssVector:f.cvssVector, severity:f.severity, cvssMetrics:f.cvssMetrics, useCalculator:f.useCalculator};
+}
+
+function rescoreAsCvss4(f){
+  keepCvss3(f);
+  // The vector is what the report shows, so it wins over the stored metrics (they differ after a manual entry).
+  var fromVector = {};
+  f.cvssVector.toUpperCase().trim().split("/").forEach(function(p){ var kv = p.split(":"); if(/^(AV|AC|PR|UI|S|C|I|A)$/.test(kv[0]) && /^[NALPHRUC]$/.test(kv[1]||"")) fromVector[kv[0]] = kv[1]; });
+  f.cvssMetrics = fromVector;
+  ensureCvss4Metrics(f);
+  f.useCalculator = true;
+  recomputeCvss(f);
+}
+
+function restoreCvss3(f){
+  Object.assign(f, f.cvss31);
+  delete f.cvss31;
 }
 
 function roundUp1(x){
@@ -1491,7 +1623,7 @@ function aiSystemPrompt(extra){
     "The tester gives you a short description of one vulnerability. Expand it into a complete, professional finding.",
     "Reply with ONLY one JSON object, no markdown, no code fences, with exactly these keys:",
     '{"title":string, "affectedAsset":string, "observation":string, "detailedObservation":string, "cwe":string,',
-    ' "cvss":{"AV":"N|A|L|P","AC":"L|H","PR":"N|L|H","UI":"N|R","S":"U|C","C":"N|L|H","I":"N|L|H","A":"N|L|H"},',
+    ' "cvss":{"AV":"N|A|L|P","AC":"L|H","AT":"N|P","PR":"N|L|H","UI":"N|P|A","VC":"H|L|N","VI":"H|L|N","VA":"H|L|N","SC":"H|L|N","SI":"H|L|N","SA":"H|L|N"},',
     ' "recommendation":string, "reference":string}',
     "Rules:",
     "- title: concise industry-standard vulnerability name in Title Case, e.g. \"Default Credentials Enabled on PRTG Network Monitor\".",
@@ -1499,7 +1631,9 @@ function aiSystemPrompt(extra){
     "- observation: one or two sentences starting \"During the assessment, it was observed that\".",
     "- detailedObservation: one flowing paragraph of 70 to 130 words, no bullet points. Describe what was found and how it was confirmed, then what an attacker could achieve and the business impact. Only state facts the tester gave; describe impact as potential (\"could\", \"may\").",
     "- cwe: the single most specific CWE as \"CWE-<number>\".",
-    "- cvss: CVSS v3.1 base metrics that honestly fit what the tester described. Be conservative: do not set C/I/A to H unless the description supports it.",
+    "- cvss: CVSS v4.0 (not v3.1) base metrics that honestly fit what the tester described. Include all 11 keys. Be conservative: do not set an impact to H unless the description supports it.",
+    "  AT is P only if the attack depends on conditions the attacker does not control, such as a race condition or an on-path position. UI is P when the victim only has to use the system normally (e.g. stored XSS), and A when the victim must take a specific, deliberate step (e.g. reflected XSS, importing a file).",
+    "  VC/VI/VA are the impact on the vulnerable system itself. SC/SI/SA are the impact on other systems, e.g. the victim's browser in XSS or internal hosts reached through SSRF; use N when no other system is affected.",
     "- recommendation: one paragraph starting \"It is recommended to\" with concrete, actionable fixes.",
     "- reference: one or two authoritative URLs (OWASP, MITRE CWE, vendor advisory) separated by a newline, or \"N/A\".",
     "- Use formal Indian/British English spelling. Do not mention AI.",
@@ -1514,8 +1648,7 @@ function parseAiJson(txt){
   return JSON.parse(t.slice(a, b+1));
 }
 
-var CVSS_ALLOWED = {AV:"NALP", AC:"LH", PR:"NLH", UI:"NR", S:"UC", C:"NLH", I:"NLH", A:"NLH"};
-var AI_FIELDS = ["title","affectedAsset","observation","detailedObservation","cwe","recommendation","reference","severity","cvssScore","cvssVector","cvssMetrics","useCalculator"];
+var AI_FIELDS = ["title","affectedAsset","observation","detailedObservation","cwe","recommendation","reference","severity","cvssScore","cvssVector","cvssMetrics","useCalculator","cvss31"];
 var aiUndo = {};
 
 function applyAiResult(f, r){
@@ -1524,16 +1657,18 @@ function applyAiResult(f, r){
   if(typeof r.affectedAsset==="string" && r.affectedAsset.trim()) f.affectedAsset = r.affectedAsset.trim();
   if(typeof r.cwe==="string" && /CWE-\d+/i.test(r.cwe)) f.cwe = r.cwe.match(/CWE-\d+/i)[0].toUpperCase();
   if(typeof r.reference==="string" && r.reference.trim()) f.reference = r.reference.trim();
-  if(r.cvss && typeof r.cvss === "object"){
-    var m = Object.assign({}, f.cvssMetrics);
-    Object.keys(CVSS_ALLOWED).forEach(function(k){
-      var v = String(r.cvss[k]||"").toUpperCase().charAt(0);
-      if(v && CVSS_ALLOWED[k].indexOf(v) >= 0) m[k] = v;
-    });
-    f.cvssMetrics = m;
-    f.useCalculator = true;
-    recomputeCvss(f);   // also sets severity from the score
-  }
+  var given = {};
+  Object.keys(CVSS_METRICS).forEach(function(k){
+    var v = String((r.cvss && r.cvss[k]) || "").toUpperCase().charAt(0);
+    if(CVSS_METRICS[k].options.some(function(o){ return o[0] === v; })) given[k] = v;
+  });
+  // Without the v4.0 impact metrics the reply is not usable for scoring, so the current score stays.
+  if(!given.VC || !given.VI || !given.VA) return false;
+  if(isCvss3(f)) keepCvss3(f);
+  f.cvssMetrics = Object.assign({}, CVSS_DEFAULTS, given);
+  f.useCalculator = true;
+  recomputeCvss(f);   // also sets severity from the score
+  return true;
 }
 
 function generateFindingWithAi(f, sentence, statusEl, btn){
@@ -1547,9 +1682,9 @@ function generateFindingWithAi(f, sentence, statusEl, btn){
   callLLM(s, aiSystemPrompt(s.extra), user).then(function(txt){
     var r = parseAiJson(txt);
     f.aiPrompt = sentence.trim();
-    applyAiResult(f, r);
+    var scored = applyAiResult(f, r);
     renderFindingsList(); renderFindingEditor(); renderExport(); scheduleSave();
-    toast("Finding filled. Review it, then paste your PoC and steps.");
+    toast(scored ? "Finding filled. Review it, then paste your PoC and steps." : "Finding filled, but the model gave no usable CVSS v4.0 metrics. Set the score yourself.");
   }).catch(function(err){
     btn.disabled = false; btn.textContent = "✨ Generate";
     statusEl.className = "ai-status err"; statusEl.textContent = err.message;
