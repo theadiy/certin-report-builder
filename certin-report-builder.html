@@ -756,6 +756,7 @@ function openReport(id){
   return loadReport(id).then(function(s){
     reportId = id;
     state = s;
+    sortFindings();
     activeFindingId = state.findings.length ? state.findings[0].id : null;
     renderAll();
     return loadIndex().then(populateSwitcher).then(function(){
@@ -988,7 +989,29 @@ function renderTools(){
 
 /* ============================= findings ============================= */
 
+/* Critical first, Informational last. The sort is stable, so findings of equal severity keep their order. */
+function severityRank(f){
+  var i = SEVERITIES.indexOf(f.severity);
+  return i === -1 ? SEVERITIES.length : i;
+}
+function sortFindings(){
+  state.findings.sort(function(a,b){ return severityRank(a) - severityRank(b); });
+}
+
+function moveFinding(f, step){
+  var i = state.findings.indexOf(f), other = state.findings[i+step];
+  if(!other) return;
+  if(severityRank(other) !== severityRank(f)){
+    toast("Findings are sorted by severity. The arrows only reorder findings of the same severity.");
+    return;
+  }
+  state.findings[i] = other;
+  state.findings[i+step] = f;
+  renderFindingsList(); renderExport(); scheduleSave();
+}
+
 function renderFindingsList(){
+  sortFindings();
   document.getElementById("findingCount").textContent = state.findings.length;
   var wrap = document.getElementById("findingItems");
   wrap.innerHTML = "";
@@ -1030,9 +1053,8 @@ function renderFindingEditor(){
   var card = document.createElement("div"); card.className = "card";
 
   var toolbar = document.createElement("div"); toolbar.className = "finding-toolbar";
-  var idx = state.findings.indexOf(f);
-  var up = mkIconBtn("↑","Move up", function(){ if(idx>0){ state.findings.splice(idx,1); state.findings.splice(idx-1,0,f); renderFindingsList(); scheduleSave(); }});
-  var down = mkIconBtn("↓","Move down", function(){ if(idx<state.findings.length-1){ state.findings.splice(idx,1); state.findings.splice(idx+1,0,f); renderFindingsList(); scheduleSave(); }});
+  var up = mkIconBtn("↑","Move up within the same severity", function(){ moveFinding(f, -1); });
+  var down = mkIconBtn("↓","Move down within the same severity", function(){ moveFinding(f, 1); });
   toolbar.appendChild(up); toolbar.appendChild(down);
   var spacer = document.createElement("div"); spacer.className="spacer"; toolbar.appendChild(spacer);
   var del = document.createElement("button"); del.className="btn btn-sm btn-danger"; del.textContent="Delete finding";
@@ -1096,8 +1118,10 @@ function renderFindingEditor(){
       field.appendChild(sel);
       grid.appendChild(field);
     });
+    var listedSeverity = f.severity;
     recomputeCvss(f);
     showSeverity();
+    if(f.severity !== listedSeverity){ renderFindingsList(); renderExport(); scheduleSave(); }
   }
   function showSeverity(){ sevField.querySelector("select").value = f.severity; }
 
@@ -1498,6 +1522,7 @@ document.getElementById("importFile").onchange = function(ev){
       var imported = JSON.parse(reader.result);
       reportId = "r"+Date.now()+Math.random().toString(36).slice(2,6);
       state = Object.assign(defaultState(), imported);
+      sortFindings();
       activeFindingId = state.findings.length ? state.findings[0].id : null;
       renderAll();
       persistNowThenRefreshSwitcher();
