@@ -539,9 +539,9 @@ if(!window.storage){
 
 var SEVERITIES = ["Critical","High","Medium","Low","Informational"];
 var SEV_CLASS = {Critical:"sev-critical",High:"sev-high",Medium:"sev-medium",Low:"sev-low",Informational:"sev-info"};
+/* Severity text colors in the report. No background fill. */
 var SEV_HEX = {
-  Critical:{bg:"FFE0E0", fg:"C00000"}, High:{bg:"FFE0E0", fg:"EE0000"},
-  Medium:{bg:"FFF2CC", fg:"996800"}, Low:{bg:"DCF3E3", fg:"00803A"}, Informational:{bg:"DBEAF7", fg:"0058A0"}
+  Critical:"C00000", High:"EE0000", Medium:"FFC000", Low:"00B050", Informational:"0070C0"
 };
 
 var TOOL_LIBRARY = {
@@ -1393,7 +1393,7 @@ function renderExport(){
   var table = document.getElementById("execPreviewTable");
   var thead = "<thead><tr><th>Sr.</th><th>Affected Asset</th><th>Observation / Title</th><th>CVE / CWE</th><th>Severity</th><th>Recommendation</th><th>Ref.</th><th>New/Repeat</th></tr></thead>";
   var rows = state.findings.map(function(f, idx){
-    return "<tr><td>"+(idx+1)+"</td><td>"+escapeHtml(f.affectedAsset)+"</td><td>"+escapeHtml(f.title)+"</td><td>"+escapeHtml(f.cwe)+"</td><td><span class='sev-badge "+SEV_CLASS[f.severity]+"'>"+f.severity+"</span></td><td>"+escapeHtml(truncate(f.recommendation,80))+"</td><td>"+escapeHtml(f.reference)+"</td><td>"+escapeHtml(f.status)+"</td></tr>";
+    return "<tr><td>"+(idx+1)+"</td><td>"+escapeHtml(f.affectedAsset)+"</td><td>"+escapeHtml(f.title)+"</td><td>"+escapeHtml(f.cwe)+"</td><td><b style='color:#"+(SEV_HEX[f.severity]||SEV_HEX.Informational)+"'>"+escapeHtml(f.severity)+"</b></td><td>"+escapeHtml(truncate(f.recommendation,80))+"</td><td>"+escapeHtml(f.reference)+"</td><td>"+escapeHtml(f.status)+"</td></tr>";
   }).join("");
   table.innerHTML = thead + "<tbody>"+(rows || "<tr><td colspan='8' style=\"color:var(--text-faint);padding:14px;\">No findings yet.</td></tr>")+"</tbody>";
 }
@@ -1742,13 +1742,17 @@ function buildWordDoc(){
   var client = m.clientCompanyName || "Client";
 
   var css =
-  "body{font-family:Calibri,Arial,sans-serif;font-size:11pt;color:#1a1a1a;}"+
+  "body,p,td,th,h1,h2{font-family:Aptos,Calibri,Arial,sans-serif;}"+
+  "body,p,td,th{font-size:12pt;}"+
+  "body{color:#1a1a1a;}"+
   "h1{font-size:16pt;color:#153050;margin:26pt 0 10pt;mso-style-name:'Heading 1';}"+
   "h2{font-size:13pt;color:#153050;margin:16pt 0 8pt;mso-style-name:'Heading 2';}"+
   "p{margin:0 0 8pt;line-height:1.4;}"+
   "table{border-collapse:collapse;width:100%;margin:8pt 0 14pt;}"+
-  "td,th{border:1px solid #9aa5b1;padding:6pt 8pt;vertical-align:top;font-size:10pt;}"+
+  "td,th{border:1px solid #9aa5b1;padding:6pt 8pt;vertical-align:top;}"+
   "th{background:#153050;color:#ffffff;font-weight:bold;}"+
+  ".wide{table-layout:fixed;}"+
+  ".wide td,.wide th{padding:6pt 3pt;word-wrap:break-word;}"+
   ".labelcell{background:#eef2f7;font-weight:bold;width:28%;}"+
   ".coverbox{text-align:center;margin-top:70pt;}"+
   ".coverbox .t1{font-size:24pt;font-weight:bold;color:#153050;}"+
@@ -1758,9 +1762,9 @@ function buildWordDoc(){
   ".pagebreak{mso-special-character:line-break;page-break-before:always;}"+
   ".findingbox{border:1.5px solid #153050;padding:10pt 12pt;margin:8pt 0 18pt;}"+
   ".findingbox p{margin:0 0 7pt;}"+
-  ".findbadge{display:inline-block;padding:2pt 8pt;font-weight:bold;border-radius:2pt;}"+
+  ".sevtext{font-weight:bold;}"+
   "img{max-width:520pt;margin:6pt 0;}"+
-  ".small{font-size:9.5pt;color:#555;}";
+  ".small{color:#555;}";
 
   var html = [];
   html.push('<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" xmlns="http://www.w3.org/TR/REC-html40">');
@@ -1816,7 +1820,7 @@ function buildWordDoc(){
   /* Engagement Scope */
   html.push('<h1>Engagement Scope</h1>');
   html.push('<p>The security testing was conducted from '+escapeHtml(m.periodFrom)+' to '+escapeHtml(m.periodTo)+'. The scope of the testing conducted for <b>'+escapeHtml(shortName(client))+'</b> included the below '+state.scope.length+' asset(s):</p>');
-  html.push('<table><tr><th>Sr. No</th><th>Asset Description</th><th>Criticality</th><th>Internal IP</th><th>URL</th><th>Public IP</th><th>Location</th><th>Hash Value</th><th>Version</th><th>Other details</th></tr>');
+  html.push(wideTableHead([["Sr. No",5],["Asset Description",13],["Criticality",12],["Internal IP",10],["URL",15],["Public IP",9],["Location",10],["Hash Value",8],["Version",9],["Other details",9]]));
   state.scope.forEach(function(r){
     html.push('<tr><td>'+escapeHtml(r.sr)+'</td><td>'+escapeHtml(r.asset)+'</td><td>'+escapeHtml(r.crit)+'</td><td>'+escapeHtml(r.internalIp)+'</td><td>'+escapeHtml(r.url)+'</td><td>'+escapeHtml(r.publicIp)+'</td><td>'+escapeHtml(r.location)+'</td><td>'+escapeHtml(r.hash)+'</td><td>'+escapeHtml(r.version)+'</td><td>'+escapeHtml(r.other)+'</td></tr>');
   });
@@ -1857,10 +1861,10 @@ function buildWordDoc(){
 
   /* Executive summary */
   html.push('<h1>Executive Summary</h1>');
-  html.push('<table><tr><th>Sr. No</th><th>Affected Asset</th><th>Observation / Vulnerability title</th><th>CVE / CWE</th><th>Severity</th><th>Recommendation</th><th>Reference</th><th>New or Repeat observation</th></tr>');
+  html.push(wideTableHead([["Sr. No",5],["Affected Asset",13],["Observation / Vulnerability title",15],["CVE / CWE",9],["Severity",16],["Recommendation",19],["Reference",12],["New or Repeat observation",11]]));
   state.findings.forEach(function(f,i){
     var sc = SEV_HEX[f.severity] || SEV_HEX.Informational;
-    html.push('<tr><td>'+(i+1)+'</td><td>'+escapeHtml(f.affectedAsset)+'</td><td>'+escapeHtml(f.title)+'</td><td>'+escapeHtml(f.cwe)+'</td><td style="background:#'+sc.bg+';color:#'+sc.fg+';font-weight:bold;">'+escapeHtml(f.severity)+'</td><td>'+escapeHtml(f.recommendation)+'</td><td>'+escapeHtml(f.reference)+'</td><td>'+escapeHtml(f.status)+'</td></tr>');
+    html.push('<tr><td>'+(i+1)+'</td><td>'+escapeHtml(f.affectedAsset)+'</td><td>'+escapeHtml(f.title)+'</td><td>'+escapeHtml(f.cwe)+'</td><td class="sevtext" style="color:#'+sc+';">'+escapeHtml(f.severity)+'</td><td>'+escapeHtml(f.recommendation)+'</td><td>'+escapeHtml(f.reference)+'</td><td>'+escapeHtml(f.status)+'</td></tr>');
   });
   html.push('</table>');
 
@@ -1879,7 +1883,7 @@ function buildWordDoc(){
     html.push('<p><b>Affected Asset:</b> '+escapeHtml(f.affectedAsset)+'</p>');
     html.push('<p><b>Observation:</b> '+escapeHtml(f.observation)+'</p>');
     html.push('<p><b>Detailed observation:</b> '+escapeHtml(f.detailedObservation)+'</p>');
-    html.push('<p><b>Severity:</b> <span class="findbadge" style="background:#'+sc.bg+';color:#'+sc.fg+';">'+escapeHtml(f.severity)+'</span></p>');
+    html.push('<p><b>Severity:</b> <span class="sevtext" style="color:#'+sc+';">'+escapeHtml(f.severity)+'</span></p>');
     html.push('<p><b>CWE:</b> '+escapeHtml(f.cwe)+'</p>');
     html.push('<p><b>CVE/CVSS:</b> '+escapeHtml(f.cvssScore)+' ('+escapeHtml(f.cvssVector)+')</p>');
     html.push('<p><b>Recommendation:</b> '+escapeHtml(f.recommendation)+'</p>');
@@ -1907,6 +1911,13 @@ function buildWordDoc(){
 
   html.push('</body></html>');
   return html.join("\n");
+}
+
+/* Opens a many-column table with fixed column widths (%), so it stays inside the page margins. */
+function wideTableHead(cols){
+  return '<table class="wide" width="100%" style="table-layout:fixed;"><tr>' + cols.map(function(c){
+    return '<th width="'+c[1]+'%">'+c[0]+'</th>';
+  }).join("") + '</tr>';
 }
 
 function kvTable(pairs){
